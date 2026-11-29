@@ -12,9 +12,13 @@ const EVENT_SELECT = `
            'no',    COUNT(r.user_id) FILTER (WHERE r.status = 'no')
          ) AS rsvp,
          MAX(r.status) FILTER (WHERE r.user_id = $1) AS "myStatus",
-         COALESCE((SELECT json_agg(json_build_object('name', x.name, 'amount', x.total_amount)
+         COALESCE((SELECT json_agg(json_build_object('name', x.name, 'amountCents', ROUND(x.total_amount * 100)::int)
                                    ORDER BY x.expense_id)
-                   FROM expenses x WHERE x.event_id = e.event_id), '[]') AS expenses
+                   FROM expenses x WHERE x.event_id = e.event_id), '[]') AS expenses,
+         COALESCE((SELECT json_agg(json_build_object('name', u.display_name, 'status', r2.status, 'isMe', r2.user_id = $1)
+                                   ORDER BY CASE r2.status WHEN 'going' THEN 1 WHEN 'maybe' THEN 2 ELSE 3 END, u.display_name)
+                   FROM event_rsvps r2 JOIN users u ON u.user_id = r2.user_id
+                   WHERE r2.event_id = e.event_id), '[]') AS people
   FROM events e
   JOIN circles c ON c.circle_id = e.circle_id
   JOIN circle_members m ON m.circle_id = e.circle_id AND m.user_id = $1

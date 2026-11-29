@@ -37,7 +37,8 @@ describe('Calendar wiring in the real app', () => {
 
   it('serves every /resources file that events.html links to', async () => {
     const html = read('src/views/events.html');
-    const links = [...html.matchAll(/(?:href|src)="(\/resources\/[^"]+)"/g)].map((m) => m[1]);
+    // The page links ../resources/... (the other pages do too); from /events that is /resources/...
+    const links = [...html.matchAll(/(?:href|src)="(?:\.\.)?(\/resources\/[^"]+)"/g)].map((m) => m[1]);
     expect(links).to.have.length.above(1);
     for (const link of links) {
       const res = await chai.request(app).get(link);
