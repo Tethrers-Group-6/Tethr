@@ -143,6 +143,7 @@ Tethr/
 │   │   ├── init_data/
 │   │   │   ├── create.sql
 │   │   │   └── insert.sql
+│   │   ├── parseAmount.js
 │   │   ├── resources/
 │   │   │   ├── css/
 │   │   │   │   ├── events.css
@@ -174,6 +175,10 @@ Tethr/
 │   │   ├── services/
 │   │   │   ├── calendarStore.js
 │   │   │   └── gcal.js
+│   │   ├── validateEvent.js
+│   │   ├── validateInviteCode.js
+│   │   ├── validateProfileUpdate.js
+│   │   ├── validateRegistration.js
 │   │   ├── views/
 │   │   │   ├── balances.html
 │   │   │   ├── circle.html
@@ -216,3 +221,4 @@ Tethr/
 │   └── MeetingLog.md
 └── README.md
 ```
+

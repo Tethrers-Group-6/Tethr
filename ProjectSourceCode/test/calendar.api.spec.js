@@ -205,7 +205,11 @@ describe('Calendar API integration (Express + PostgreSQL)', () => {
       const b = res.body[1];
       expect(b.rsvp).to.deep.equal({going: 1, maybe: 0, no: 1});
       expect(b.myStatus).to.equal('no');
-      expect(b.expenses).to.deep.equal([{name: 'Brunch', amount: 42.5}]);
+      expect(b.expenses).to.deep.equal([{name: 'Brunch', amountCents: 4250}]);
+      expect(b.people).to.deep.equal([
+        {name: 'alice', status: 'going', isMe: false},
+        {name: 'bob', status: 'no', isMe: true},
+      ]);
       expect(b).to.include({date: '2031-04-05', startTime: '10:00', endTime: '11:00', circle: `Friends ${run}`});
     });
 

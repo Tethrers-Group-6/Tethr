@@ -93,11 +93,30 @@
 
   function money(cents) { return '$' + (cents / 100).toFixed(2); }
 
-  // Event expenses split across everyone who responded, in whole cents.
+  // Event expenses (each { amountCents }) split across everyone who responded, in whole cents.
   function estPerPerson(expenses, people) {
     if (!people || people < 1) return 0;
-    var total = expenses.reduce(function (s, x) { return s + Math.round(x.amount * 100); }, 0);
+    var total = expenses.reduce(function (s, x) { return s + x.amountCents; }, 0);
     return Math.round(total / people);
+  }
+
+  // The same list of responses, with my own answer set to status (added if I had not answered yet).
+  function withMyStatus(people, status) {
+    var out = (people || []).map(function (p) {
+      return p.isMe ? { name: p.name, status: status, isMe: true } : p;
+    });
+    if (!out.some(function (p) { return p.isMe; })) out.push({ name: 'You', status: status, isMe: true });
+    return out;
+  }
+
+  // [{ name, status, isMe }] -> { going: [names], maybe: [...], no: [...] }, with "You" first.
+  function groupPeople(people) {
+    var out = { going: [], maybe: [], no: [] };
+    (people || []).forEach(function (p) {
+      if (!out[p.status]) return;
+      if (p.isMe) out[p.status].unshift('You'); else out[p.status].push(p.name);
+    });
+    return out;
   }
 
   // ---- "Add to my calendar" helpers ----
@@ -174,7 +193,7 @@
     startOfWeek: startOfWeek, monthGrid: monthGrid, weekDays: weekDays, rangeFor: rangeFor,
     shiftAnchor: shiftAnchor, titleFor: titleFor, groupByDate: groupByDate,
     formatTime: formatTime, formatDay: formatDay, adjustRsvp: adjustRsvp,
-    money: money, estPerPerson: estPerPerson,
+    money: money, estPerPerson: estPerPerson, groupPeople: groupPeople, withMyStatus: withMyStatus,
     googleCalendarUrl: googleCalendarUrl, buildIcs: buildIcs, icsFilename: icsFilename, endTimeOf: endTimeOf
   };
 });

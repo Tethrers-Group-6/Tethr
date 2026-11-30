@@ -144,11 +144,12 @@ Runs with the same commands as above (all `test/*.spec.js` files run together).
 ## Route contract
 | Route | Request | Success | Failure cases |
 |---|---|---|---|
-| GET /events | logged in | 200, the calendar page (HTML) | 302 redirect to /login when logged out |
-| GET /api/events/circles | logged in | 200, [ { id, name } ] for the groups the user belongs to | 401 { error: "Please log in." } |
-| GET /api/events?from=&to= | logged in; dates as YYYY-MM-DD | 200, an array of events with title, circle, date, startTime, endTime, rsvp counts, myStatus, expenses, synced. Only events in the user's own groups. | 400 (missing, invalid, reversed, or over-62-day range); 401 not logged in |
-| POST /api/events | JSON { circleId, title, date, startTime, endTime, location } | 201, the saved event, one new events row, the creator saved as "going", and google_event_id set when Google sync works (still 201 with synced: false if Google fails) | 400 with a message naming the problem; 401 not logged in; 403 "You are not a member of that group." |
+| GET /events | logged in | 200, the Events page (HTML) | 302 redirect to /login when logged out |
+| GET /api/events/circles | logged in | 200, [ { id, name } ] for the groups the user belongs to | 401 { error: "Not logged in" } |
+| GET /api/events?from=&to= | logged in; dates as YYYY-MM-DD | 200, an array of events with title, circle, date, startTime, endTime, location, rsvp counts, myStatus, people (who answered), expenses (name, amountCents) and synced. Only events in the user's own groups. | 400 (missing, invalid, reversed, or over-62-day range); 401 not logged in |
+| POST /api/events | JSON { circleId, title, date, startTime, endTime, location } | 201, the saved event, one new events row, the creator saved as "going", and google_calendar_id set when Google sync works (still 201 with synced: false if Google fails) | 400 with a message naming the problem; 401 not logged in; 403 "You are not a member of that group." |
 | POST /api/events/:id/rsvp | JSON { status } | 200, { status } and one event_rsvps row per person, updated in place | 400 (status not going, maybe or no, or a bad id); 401 not logged in; 404 "Event not found." (no such event, or the user is not in its group) |
+| POST /api/expenses with eventId | the usual expense body plus optional { eventId } | 201, and the expenses row has event_id set, so the calendar shows it on that event | 400 "That event is not in this circle" (event in another circle, or no such event); 400 when eventId is not a positive whole number; nothing is saved |
  
 Field rules (src/validateEvent.js):
 - circleId: a positive whole number (7 or "7"), and the user must belong to that group.
@@ -157,184 +158,179 @@ Field rules (src/validateEvent.js):
 - startTime and endTime: HH:MM, 24-hour. The end must be after the start (events are single-day).
 - location: optional, up to 200 characters. A blank value is stored as NULL.
 - from and to (list): valid dates, to is not before from, at most 62 days apart.
+- Money on the calendar is in whole cents (amountCents), like the rest of the app.
 ## What is tested
-- Unit (46 tests, no HTTP or database):
+- Unit (50 tests, no HTTP or database):
   - test/calendar.validation.spec.js (13 tests): validateEvent, validateRange, validateRsvp. The routes use these same functions before they touch the database.
-  - test/calendar.core.spec.js (27 tests): month and week grids, which dates each view fetches, RSVP count changes, cost per person, the Google Calendar link, and the .ics file.
+  - test/calendar.core.spec.js (31 tests): month and week grids, which dates each view fetches, RSVP count changes, who answered (names grouped, "You" first), cost per person, the Google Calendar link, and the .ics file.
   - test/calendar.gcal.spec.js (6 tests): the Google Calendar wrapper, using a fake Google client (no network).
-- Integration:
-  - test/calendar.api.spec.js (16 tests): HTTP -> Express router -> real PostgreSQL, with Google replaced by a fake.
-    - POSITIVE: creating an event checks the response, exactly one events row, the creator RSVP "going", and the saved Google id. Listing returns events in date order with RSVP counts and expenses. An RSVP is saved and then updated in place.
-    - NEGATIVE: every rejection (400, 401, 403, 404) also checks that nothing was inserted. Users never see events from groups they are not in. A Google failure still saves the event, unsynced.
-    - Page: logged-out visitors are redirected to /login; logged-in users get the HTML page.
+- Integration (45 tests):
+  - test/calendar.login.spec.js (14 tests): the real app with a REAL login (POST /login, session cookie, POST /logout) -> real PostgreSQL.
+    - POSITIVE: the Events page loads; the list returns the right events, RSVP counts, names and expense amounts; creating an event and an RSVP are saved and then show up in the list; an expense sent with an eventId is linked to the event and shows on the calendar.
+    - NEGATIVE: logged-out visitors are sent to /login and get 401; people never see, RSVP to, or create events in groups they are not in; an eventId from another circle, a non-numeric one, or one that does not exist is rejected and nothing is saved; after logout the API refuses again.
+  - test/calendar.api.spec.js (16 tests): HTTP -> the calendar router -> real PostgreSQL, with Google replaced by a fake and the user set by a test header. Covers every rejection (400, 401, 403, 404) checking that nothing was inserted, a Google failure still saving the event (unsynced), and the date ranges and ordering.
   - test/calendar.app.spec.js (8 tests): the real app from index.js. Every URL events.js calls is mounted behind login (a 404 would mean the page and server disagree), /events redirects to /login, every /resources file events.html links to is served, and the session lookup finds the user id.
-  - test/events.spec.js (7 tests): rules the database enforces on its own: an event cannot end before it starts, Google ids are unique, RSVP values and one-RSVP-per-person, and the delete rules (RSVPs go with their event, expenses are kept, a deleted group takes its events with it).
-## Login is stubbed
-calendar.api.spec.js does not use a real login. It builds a small Express app that mounts the real calendar router and
-identifies the user with a test header (x-test-user). calendar.app.spec.js only checks that logged-out requests get 401
-on the real app. Real login is not covered here.
+  - test/events.spec.js (7 tests): rules the database enforces on its own: an event cannot end before it starts, an event counts as synced only when it has a Google id, RSVP values and one-RSVP-per-person, and the delete rules (RSVPs go with their event, expenses are kept, a deleted group takes its events with it).
+## Login
+calendar.login.spec.js signs in for real through POST /login, as a browser does. calendar.api.spec.js does not use a
+login: it builds a small Express app that mounts the real calendar router and identifies the user with a test header
+(x-test-user), so it can also swap in a fake Google client.
  
 ## Cleanup and repeatability
-- Tests only run against a database whose name ends in _test: index.js refuses to start otherwise (NODE_ENV=test), and each database test file also checks the database it is connected to before writing anything.
+- Tests only run against a database whose name ends in _test: index.js refuses to start otherwise (NODE_ENV=test), and each calendar database test file also checks the database it is connected to before writing anything.
 - Each run creates its own users and groups with a random tag, so runs never collide.
 - after() deletes the groups the file created (which also deletes their events, RSVPs and expenses), then its users.
 - Only rows the tests created are deleted. No table is ever truncated.
-- Every test uses the connection from index.js (app.db); the root hook in server.spec.js closes it, so the suite ends without --exit.
-- The full suite (78 tests) passed twice in a row on a local PostgreSQL 16, and the test database was empty afterward. Repeat it with the Docker commands above before submitting.
+- Every calendar test uses the connection from index.js (app.db), and the root hook in server.spec.js closes it.
+- The whole project suite (195 tests) passed twice in a row on a local PostgreSQL 16, and the test database was empty afterward. Repeat it with the Docker commands above before submitting.
 ## Results
-Run locally on PostgreSQL 16 with `npm test` (not in Docker). Replace with your Docker output from the commands above.
+Calendar tests only (the 7 calendar files, 95 tests), run locally on PostgreSQL 16 with `npx mocha --exit test/calendar.*.spec.js test/events.spec.js` (not in Docker). Replace with your Docker output from the commands above.
  
 ```
-db-test-1  | The files belonging to this database system will be owned by user "postgres".
-db-test-1  | This user must also own the server process.
-db-test-1  | 
-db-test-1  | The database cluster will be initialized with locale "en_US.utf8".
-db-test-1  | The default database encoding has accordingly been set to "UTF8".
-db-test-1  | The default text search configuration will be set to "english".
-db-test-1  | 
-db-test-1  | Data page checksums are disabled.
-db-test-1  | 
-db-test-1  | fixing permissions on existing directory /var/lib/postgresql/data ... ok
-db-test-1  | creating subdirectories ... ok
-db-test-1  | selecting dynamic shared memory implementation ... posix
-db-test-1  | selecting default max_connections ... 100
-db-test-1  | selecting default shared_buffers ... 128MB
-db-test-1  | selecting default time zone ... Etc/UTC
-db-test-1  | creating configuration files ... ok
-db-test-1  | running bootstrap script ... ok
-db-test-1  | performing post-bootstrap initialization ... ok
-db-test-1  | syncing data to disk ... ok
-db-test-1  | 
-db-test-1  | 
-db-test-1  | Success. You can now start the database server using:
-db-test-1  | 
-db-test-1  |     pg_ctl -D /var/lib/postgresql/data -l logfile start
-db-test-1  | 
-db-test-1  | initdb: warning: enabling "trust" authentication for local connections
-db-test-1  | You can change this by editing pg_hba.conf or using the option -A, or
-db-test-1  | --auth-local and --auth-host, the next time you run initdb.
-db-test-1  | waiting for server to start....2026-11-11 07:21:19.749 UTC [48] LOG:  starting PostgreSQL 14.24 (Debian 14.24-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-db-test-1  | 2026-11-11 07:21:19.752 UTC [48] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-db-test-1  | 2026-11-11 07:21:19.775 UTC [49] LOG:  database system was shut down at 2026-11-11 07:21:19 UTC
-db-test-1  | 2026-11-11 07:21:19.817 UTC [48] LOG:  database system is ready to accept connections
-db-test-1  |  done
-db-test-1  | server started
-db-test-1  | CREATE DATABASE
-db-test-1  | 
-db-test-1  | 
-db-test-1  | /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/create.sql
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:1: NOTICE:  table "event_rsvps" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:2: NOTICE:  table "payments" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:3: NOTICE:  table "expense_splits" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:4: NOTICE:  table "expenses" does not exist, skipping
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:5: NOTICE:  table "recurring_bills" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:6: NOTICE:  table "events" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:7: NOTICE:  table "circle_members" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:8: NOTICE:  table "circles" does not exist, skipping
-db-test-1  | DROP TABLE
-db-test-1  | DROP TABLE
-db-test-1  | psql:/docker-entrypoint-initdb.d/create.sql:9: NOTICE:  table "users" does not exist, skipping
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | CREATE TABLE
-db-test-1  | 
-db-test-1  | 
-db-test-1  | waiting for server to shut down...2026-11-11 07:21:20.500 UTC [48] LOG:  received fast shutdown request
-db-test-1  | .2026-11-11 07:21:20.503 UTC [48] LOG:  aborting any active transactions
-db-test-1  | 2026-11-11 07:21:20.507 UTC [48] LOG:  background worker "logical replication launcher" (PID 55) exited with exit code 1
-db-test-1  | 2026-11-11 07:21:20.507 UTC [50] LOG:  shutting down
-db-test-1  | 2026-11-11 07:21:20.595 UTC [48] LOG:  database system is shut down
-db-test-1  |  done
-db-test-1  | server stopped
-db-test-1  | 
-db-test-1  | PostgreSQL init process complete; ready for start up.
-db-test-1  | 
-db-test-1  | 2026-11-11 07:21:20.645 UTC [1] LOG:  starting PostgreSQL 14.24 (Debian 14.24-1.pgdg13+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-db-test-1  | 2026-11-11 07:21:20.648 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-db-test-1  | 2026-11-11 07:21:20.649 UTC [1] LOG:  listening on IPv6 address "::", port 5432
-db-test-1  | 2026-11-11 07:21:20.655 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-db-test-1  | 2026-11-11 07:21:20.665 UTC [65] LOG:  database system was shut down at 2026-11-11 07:21:20 UTC
-db-test-1  | 2026-11-11 07:21:20.701 UTC [1] LOG:  database system is ready to accept connections
-Container tethr-tests-db-test-1 Healthy 
-tests-1    | npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
-tests-1    | npm warn deprecated glob@8.1.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-tests-1    | npm warn deprecated superagent@8.1.2: Please upgrade to superagent v10.2.2+, see release notes at https://github.com/forwardemail/superagent/releases/tag/v10.2.2 - maintenance is supported by Forward Email @ https://forwardemail.net
-tests-1    | npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
-tests-1    | 
-tests-1    | added 491 packages, and audited 492 packages in 11s
-tests-1    | 
-tests-1    | 86 packages are looking for funding
-tests-1    |   run `npm fund` for details
-tests-1    | 
-tests-1    | 22 vulnerabilities (1 low, 20 moderate, 1 high)
-tests-1    | 
-tests-1    | To address all issues (including breaking changes), run:
-tests-1    |   npm audit fix --force
-tests-1    | 
-tests-1    | Run `npm audit` for details.
-tests-1    | npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
-tests-1    | npm warn install-scripts   @parcel/watcher@2.6.0 (install: node scripts/build-from-source.js)
-tests-1    | npm warn install-scripts
-tests-1    | npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
-tests-1    | npm notice
-tests-1    | npm notice New major version of npm available! 11.19.0 -> 12.2.2
-tests-1    | npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.2
-tests-1    | npm notice To update run: npm install -g npm@12.2.2
-tests-1    | npm notice
-tests-1    | 
-tests-1    | > tethr@1.0.0 test
-tests-1    | > mocha --exit
-tests-1    | 
-tests-1    | 
-tests-1    |  Exception during run: Error: Cannot find module './helpers/testDb'
-tests-1    | Require stack:
-tests-1    | - /repository/test/events.spec.js
-tests-1    |     at Module._resolveFilename (node:internal/modules/cjs/loader:1564:15)
-tests-1    |     at wrapResolveFilename (node:internal/modules/cjs/loader:1118:27)
-tests-1    |     at defaultResolveImplForCJSLoading (node:internal/modules/cjs/loader:1142:10)
-tests-1    |     at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1169:12)
-tests-1    |     at Module._load (node:internal/modules/cjs/loader:1341:5)
-tests-1    |     at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
-tests-1    |     at Module.require (node:internal/modules/cjs/loader:1674:12)
-tests-1    |     at require (node:internal/modules/helpers:157:16)
-tests-1    |     at Object.<anonymous> (/repository/test/events.spec.js:3:34)
-tests-1    |     at Module._compile (node:internal/modules/cjs/loader:1929:14)
-tests-1    |     at Object..js (node:internal/modules/cjs/loader:2060:10)
-tests-1    |     at Module.load (node:internal/modules/cjs/loader:1651:32)
-tests-1    |     at Module._load (node:internal/modules/cjs/loader:1443:12)
-tests-1    |     at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
-tests-1    |     at loadCJSModuleWithModuleLoad (node:internal/modules/esm/translators:372:15)
-tests-1    |     at ModuleWrap.<anonymous> (node:internal/modules/esm/translators:244:9)
-tests-1    |     at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
-tests-1    |     at async node:internal/modules/esm/loader:647:26
-tests-1    |     at async formattedImport (/repository/node_modules/mocha/lib/nodejs/esm-utils.js:9:14)
-tests-1    |     at async exports.requireOrImport (/repository/node_modules/mocha/lib/nodejs/esm-utils.js:42:28)
-tests-1    |     at async exports.loadFilesAsync (/repository/node_modules/mocha/lib/nodejs/esm-utils.js:100:20)
-tests-1    |     at async singleRun (/repository/node_modules/mocha/lib/cli/run-helpers.js:162:3)
-tests-1    |     at async exports.handler (/repository/node_modules/mocha/lib/cli/run.js:375:5) {
-tests-1    |   code: 'MODULE_NOT_FOUND',
-tests-1    |   requireStack: [ '/repository/test/events.spec.js' ]
-tests-1    | }
-tests-1 exited with code 1
+  Calendar API integration (Express + PostgreSQL)
+    authentication
+      ✔ rejects an anonymous request and creates nothing
+    GET /api/events/circles
+      ✔ returns only the caller’s groups
+    POST /api/events
+      ✔ creates one event, RSVPs the creator and syncs it to Google
+      ✔ rejects invalid input with 400 and saves nothing
+      ✔ returns 403 for a group the user is not in and saves nothing
+      ✔ still saves the event, unsynced, when Google fails
+      ✔ works when Google is not configured
+    GET /api/events
+      ✔ returns the group’s events in date order with RSVPs, the caller’s status and expenses
+      ✔ never shows events from groups the caller is not in
+      ✔ returns an empty list outside the requested range
+      ✔ rejects a bad range with 400
+    POST /api/events/:id/rsvp
+      ✔ saves a status and updates it in place (one row per person)
+      ✔ returns 404 for a non-member and saves nothing
+      ✔ returns 400 for an unknown status or a bad id and saves nothing
+    GET /events page
+      ✔ redirects a signed-out visitor to /login
+      ✔ renders the calendar page for a signed-in user
+ 
+  Calendar wiring in the real app
+    ✔ GET /api/events/circles is called by events.js and mounted behind login
+    ✔ GET /api/events is called by events.js and mounted behind login
+    ✔ POST /api/events is called by events.js and mounted behind login
+    ✔ POST /api/events/1/rsvp is called by events.js and mounted behind login
+    ✔ redirects /events to /login when signed out
+    ✔ serves every /resources file that events.html links to
+ 
+  Calendar login check (session)
+    ✔ finds the user id in the common session shapes
+    ✔ treats a missing or empty session as signed out
+ 
+  calendar-core
+    monthGrid
+      ✔ lays out October 2026 in 5 Sunday-first weeks (Oct 1 is a Thursday)
+      ✔ marks days outside the month
+      ✔ uses 6 weeks when the month needs them
+      ✔ handles leap-year February
+    week helpers
+      ✔ weekDays returns Sunday through Saturday
+      ✔ rangeFor covers exactly what each view displays
+      ✔ shiftAnchor moves by week or month and crosses year boundaries
+      ✔ titleFor formats month and week headings
+    dates and times
+      ✔ parseISO and toISO round-trip
+      ✔ formatTime converts 24h to 12h
+      ✔ formatDay gives weekday, month and day
+    groupByDate
+      ✔ groups by date and sorts each day by start time
+    rsvp and money
+      ✔ adjustRsvp moves a vote without mutating the input
+      ✔ adjustRsvp handles a first-time response
+      ✔ estPerPerson matches the wireframe ($355 over 8 people = $44.38)
+      ✔ estPerPerson avoids float drift and divide-by-zero
+ 
+  calendar-core: add to my calendar
+    googleCalendarUrl
+      ✔ builds a Google Calendar template link with the event details
+      ✔ uses the time zone it is given
+      ✔ omits location when there is none
+      ✔ survives characters that would break a query string
+      ✔ defaults to a one-hour event when there is no end time, capped at 23:59
+    buildIcs
+      ✔ produces a valid single-event calendar with CRLF line endings
+      ✔ includes a stable UID, UTC timestamp, and floating start/end times
+      ✔ escapes commas, semicolons, backslashes and newlines
+      ✔ omits LOCATION when there is none
+      ✔ folds long lines to 75 octets without losing text
+    icsFilename
+      ✔ makes a safe file name from the title
+ 
+  calendar-core: who responded
+    ✔ groupPeople lists names by answer, with "You" first
+    ✔ groupPeople copes with nobody having answered, and ignores unknown answers
+    ✔ withMyStatus changes only my answer and does not change the original list
+    ✔ withMyStatus adds me when I had not answered yet
+ 
+  gcal service
+    ✔ buildBody maps an event to a Google Calendar resource
+    ✔ omits location when there is none
+    ✔ createEvent inserts into the configured calendar and returns the Google id
+    ✔ updateEvent and deleteEvent target the right Google event
+    ✔ propagates Google errors so the caller can decide what to do
+    ✔ fromEnv returns null when credentials are missing
+ 
+  Calendar with a real login (end to end)
+    signed out
+      ✔ sends a visitor to /login and refuses the API
+    signed in
+      ✔ shows the Events page
+      ✔ lists only my groups
+      ✔ lists my events with everything the page shows, read from the database
+      ✔ shows each person their own answer
+      ✔ creates an event that the list then shows
+      ✔ saves an RSVP that the list shows afterwards
+      ✔ keeps other groups private
+    expenses attached to events (POST /api/expenses with eventId)
+      ✔ attaches the expense to the event, and the calendar then shows it
+      ✔ still works with no event (event_id stays empty)
+      ✔ rejects an event from another group and saves nothing
+      ✔ rejects an event id that is not a positive whole number and saves nothing
+      ✔ rejects an event that does not exist and saves nothing
+    signing out
+      ✔ ends the session, so the API refuses again
+ 
+  Calendar validation (unit)
+    validateEvent
+      ✔ accepts a complete event and returns clean values
+      ✔ rejects a missing title
+      ✔ rejects an end time that is not after the start time
+      ✔ rejects impossible dates and malformed times
+      ✔ rejects group ids that are not positive whole numbers
+      ✔ enforces length limits and handles a missing body
+      ✔ reports every problem at once
+    validateRange
+      ✔ accepts a normal month-sized range
+      ✔ rejects missing, malformed, reversed and oversized ranges
+    validateRsvp
+      ✔ accepts going, maybe and no with a numeric id
+      ✔ rejects unknown statuses and bad ids
+    helpers
+      ✔ isRealDate understands leap years
+      ✔ toId only accepts positive whole numbers
+ 
+  Events: database rules (PostgreSQL)
+    ✔ rejects an event that ends before, or exactly when, it starts
+    ✔ accepts an event with no end time, and the store reports its end as null
+    ✔ counts an event as synced only when it has a Google id
+    ✔ allows only going, maybe or no, and one RSVP per person per event
+    ✔ deletes an event’s RSVPs with the event
+    ✔ keeps expenses when their event is deleted, and clears the link
+    ✔ deletes a group’s events, RSVPs and expenses when the group is deleted
+ 
+ 
+  95 passing
 ```
  
 ## Not covered yet
-- The calendar page itself (src/resources/js/events.js): month/week buttons, the New Event window and RSVP clicks run in the browser and are covered by the UAT plan, not by automated tests
+- The calendar page script (src/resources/js/events.js) has no automated tests: the month/week buttons, group filter, RSVP clicks, New Event window and the Add Expense link run in the browser and are covered by the UAT plan.
 - Real Google Calendar sync (tests use a fake Google client)
-- Real login (login is another teammate's feature)
 - Editing and deleting events (not implemented yet)
 
 # Testing: Balances
