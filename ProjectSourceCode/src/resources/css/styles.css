@@ -1,6 +1,41 @@
 :root {
+    color-scheme: light;
+    --tethr-bg: #f4f9f7;
+    --tethr-surface: #ffffff;
+    --tethr-ink: #14263a;
+    --tethr-muted: #4d6177;
+    --tethr-line: #c9dad4;
+    --tethr-blue: #1d5aa6;
+    --tethr-blue-deep: #123f6e;
+    --tethr-green: #1a7f53;
+    --tethr-green-deep: #136340;
     --tethr-pos: #12683a;
     --tethr-neg: #a4261c;
+    --tethr-focus: #1d5aa6;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body,
+body.bg-light {
+    background-color: var(--tethr-bg) !important;
+    color: var(--tethr-ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a {
+    color: var(--tethr-blue-deep);
+}
+
+a:hover {
+    color: var(--tethr-blue);
+}
+
+:focus-visible {
+    outline: 3px solid var(--tethr-focus);
+    outline-offset: 2px;
 }
 
 .pos {
@@ -21,13 +56,137 @@
     font-weight: 600;
 }
 
-:focus-visible {
-    outline: 3px solid #f0a800;
-    outline-offset: 2px;
-}
-
 .list-striped > .list-group-item:nth-child(even) {
     background-color: #f1f3f7;
+}
+
+.navbar.bg-white {
+    background-color: var(--tethr-surface) !important;
+    border-bottom: 1px solid var(--tethr-line) !important;
+    color: var(--tethr-ink);
+}
+
+.navbar .navbar-brand,
+.navbar .nav-link {
+    color: var(--tethr-blue-deep);
+}
+
+.navbar .navbar-brand:hover,
+.navbar .nav-link:hover,
+.navbar .nav-link:focus-visible {
+    color: var(--tethr-blue-deep);
+    background-color: #e8eef3;
+}
+
+.navbar .nav-link.active,
+.navbar .nav-link[aria-current="page"] {
+    color: var(--tethr-green-deep);
+    background-color: #e2f1e9;
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.navbar-toggler {
+    border-color: var(--tethr-line);
+}
+
+.card,
+.modal-content,
+.border.rounded.bg-white,
+#expense-form {
+    background-color: var(--tethr-surface) !important;
+    border-color: var(--tethr-line) !important;
+    border-radius: 0.75rem;
+    box-shadow: 0 2px 8px rgb(20 38 58 / 6%);
+}
+
+.card h1,
+.card h2,
+main > h1,
+main > div > div > h1 {
+    color: var(--tethr-blue-deep);
+}
+
+.text-body-secondary,
+.text-muted {
+    color: var(--tethr-muted) !important;
+}
+
+.btn-dark,
+.btn-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--tethr-blue-deep);
+    --bs-btn-border-color: var(--tethr-blue-deep);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #0c3158;
+    --bs-btn-hover-border-color: #0c3158;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #0c3158;
+    --bs-btn-active-border-color: #0c3158;
+    --bs-btn-disabled-color: #fff;
+    --bs-btn-disabled-bg: var(--tethr-blue-deep);
+    --bs-btn-disabled-border-color: var(--tethr-blue-deep);
+}
+
+.btn-success {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--tethr-green-deep);
+    --bs-btn-border-color: var(--tethr-green-deep);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #0d4f32;
+    --bs-btn-hover-border-color: #0d4f32;
+}
+
+.btn-outline-dark {
+    --bs-btn-color: var(--tethr-blue-deep);
+    --bs-btn-border-color: var(--tethr-blue-deep);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--tethr-blue-deep);
+    --bs-btn-hover-border-color: var(--tethr-blue-deep);
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: #35485b;
+    --bs-btn-border-color: #617386;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #35485b;
+    --bs-btn-hover-border-color: #35485b;
+}
+
+.btn:disabled {
+    cursor: not-allowed;
+}
+
+.form-control,
+.form-select,
+.input-group-text {
+    border-color: #8799a9;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--tethr-blue);
+    box-shadow: 0 0 0 0.25rem rgb(29 90 166 / 22%);
+}
+
+.alert-secondary {
+    --bs-alert-color: #25384a;
+    --bs-alert-bg: #e8eef3;
+    --bs-alert-border-color: #c4d0dc;
+}
+
+.auth-header {
+    display: flex;
+    align-items: center;
+    padding: 0.75rem max(1.5rem, calc((100% - 1140px) / 2));
+    background: var(--tethr-surface);
+    border-bottom: 1px solid var(--tethr-line);
+}
+
+.auth-logo {
+    display: block;
+    width: auto;
+    height: 75px;
 }
 
 /* Profile page: circle with the user's initials */
@@ -36,11 +195,21 @@
     height: 56px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #212529;
+    background: var(--tethr-blue-deep);
     color: #fff;
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 600;
     font-size: 1.25rem;
+}
+
+@media (max-width: 767.98px) {
+    .navbar .navbar-nav {
+        align-items: flex-start;
+    }
+
+    .navbar .nav-link {
+        padding-inline: 0.75rem;
+    }
 }
