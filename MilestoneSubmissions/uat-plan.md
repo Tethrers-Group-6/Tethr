@@ -3,7 +3,7 @@
 ## 1. Scope
 - Feature 1: Join a circle with an invite code (Dylan). As a user, I can join my friends' circle using a code they send me.
 - Feature 2: Edit my profile (Pearl). As a user, I can change my display name and add my Venmo username so friends know who I am and how to pay me.
-- Feature 3: The group calendar (name). As a user, I can see my groups' events in a month or week view, create an event for one of my groups, say whether I'm going, and add the event to my own calendar. 
+- Feature 3: The group calendar (Sneha). As a user, I can see my groups' events in a month or week view, create an event for one of my groups, say whether I'm going, and add the event to my own calendar. 
 - Feature 4: Register As a user, I can create a profile that saves my transactions, circles, and credentials.
 
 ## 2. Acceptance criteria
