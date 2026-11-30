@@ -98,13 +98,13 @@ describe('calendar-core', () => {
     });
 
     it('estPerPerson matches the wireframe ($355 over 8 people = $44.38)', () => {
-      const expenses = [{ amount: 240 }, { amount: 35 }, { amount: 80 }];
+      const expenses = [{ amountCents: 24000 }, { amountCents: 3500 }, { amountCents: 8000 }];
       expect(C.money(C.estPerPerson(expenses, 8))).to.equal('$44.38');
     });
 
     it('estPerPerson avoids float drift and divide-by-zero', () => {
-      expect(C.estPerPerson([{ amount: 0.1 }, { amount: 0.2 }], 1)).to.equal(30);
-      expect(C.estPerPerson([{ amount: 10 }], 0)).to.equal(0);
+      expect(C.estPerPerson([{ amountCents: 10 }, { amountCents: 20 }], 1)).to.equal(30);
+      expect(C.estPerPerson([{ amountCents: 1000 }], 0)).to.equal(0);
     });
   });
 });
@@ -200,50 +200,33 @@ describe('calendar-core: add to my calendar', () => {
   });
 });
 
-describe('calendar-core: sample data', () => {
-  const today = new Date(2026, 10, 12);
-  const sample = C.sampleData(today);
+describe('calendar-core: who responded', () => {
+  const people = [
+    { name: 'Mia', status: 'going', isMe: false },
+    { name: 'Dylan', status: 'going', isMe: true },
+    { name: 'Jose', status: 'maybe', isMe: false },
+    { name: 'Isha', status: 'no', isMe: false },
+  ];
 
-  it('dates are relative to today, including one event in the past', () => {
-    const dates = sample.events.map((e) => e.date).sort();
-    expect(dates[0]).to.equal('2026-11-10');
-    expect(dates[dates.length - 1]).to.equal('2026-11-21');
-    expect(C.sampleData(new Date(2027, 0, 5)).events.some((e) => e.date === '2027-01-06')).to.equal(true);
+  it('groupPeople lists names by answer, with "You" first', () => {
+    expect(C.groupPeople(people)).to.deep.equal({ going: ['You', 'Mia'], maybe: ['Jose'], no: ['Isha'] });
   });
 
-  it('every event has the fields the page uses, and a group that exists', () => {
-    const ids = sample.events.map((e) => e.id);
-    expect(new Set(ids).size).to.equal(ids.length);
-    sample.events.forEach((e) => {
-      expect(e.date, e.title).to.match(/^\d{4}-\d{2}-\d{2}$/);
-      expect(e.startTime, e.title).to.match(/^\d{2}:\d{2}$/);
-      expect(e.rsvp).to.have.all.keys('going', 'maybe', 'no');
-      expect(e.expenses).to.be.an('array');
-      expect(sample.circles.find((c) => c.id === e.circleId).name).to.equal(e.circle);
-    });
+  it('groupPeople copes with nobody having answered, and ignores unknown answers', () => {
+    expect(C.groupPeople(undefined)).to.deep.equal({ going: [], maybe: [], no: [] });
+    expect(C.groupPeople([{ name: 'X', status: 'perhaps', isMe: false }])).to.deep.equal({ going: [], maybe: [], no: [] });
   });
 
-  it('every event builds a Google Calendar link and an .ics file', () => {
-    sample.events.forEach((e) => {
-      const p = new URL(C.googleCalendarUrl(e)).searchParams;
-      expect(p.get('text'), e.title).to.equal('[' + e.circle + '] ' + e.title);
-      expect(p.get('dates'), e.title).to.match(/^\d{8}T\d{6}\/\d{8}T\d{6}$/);
-      const ics = C.buildIcs(e, new Date(Date.UTC(2026, 10, 12)));
-      expect(ics).to.include('BEGIN:VEVENT').and.to.include('DTSTART:' + e.date.replace(/-/g, '') + 'T');
-    });
+  it('withMyStatus changes only my answer and does not change the original list', () => {
+    const next = C.withMyStatus(people, 'no');
+    expect(next.find((p) => p.isMe).status).to.equal('no');
+    expect(next.filter((p) => !p.isMe)).to.deep.equal(people.filter((p) => !p.isMe));
+    expect(people.find((p) => p.isMe).status).to.equal('going');
   });
 
-  it('covers the awkward cases the buttons must handle', () => {
-    const find = (title) => sample.events.find((e) => e.title === title);
-    expect(find('Pizza & Games #1').endTime).to.equal(null);          // no end time
-    expect(new URL(C.googleCalendarUrl(find('Pizza & Games #1'))).searchParams.get('text'))
-      .to.equal('[CSCI 3308 Team 6] Pizza & Games #1');               // & and # survive
-    expect(find('Game night').location).to.equal(null);               // no location
-    expect(new URL(C.googleCalendarUrl(find('Game night'))).searchParams.has('location')).to.equal(false);
-    expect(find('Sophie\u2019s Birthday').date).to.equal(find('Game night').date); // same-day events
-    expect(sample.events.some((e) => e.synced)).to.equal(true);
-    expect(sample.events.some((e) => !e.synced)).to.equal(true);
-    const bday = find('Sophie\u2019s Birthday');
-    expect(C.money(C.estPerPerson(bday.expenses, 8))).to.equal('$44.38');
+  it('withMyStatus adds me when I had not answered yet', () => {
+    const next = C.withMyStatus([{ name: 'Mia', status: 'going', isMe: false }], 'maybe');
+    expect(next).to.have.length(2);
+    expect(C.groupPeople(next).maybe).to.deep.equal(['You']);
   });
 });
