@@ -187,145 +187,161 @@ login: it builds a small Express app that mounts the real calendar router and id
 Calendar tests only (the 7 calendar files, 95 tests), run locally on PostgreSQL 16 with `npx mocha --exit test/calendar.*.spec.js test/events.spec.js` (not in Docker). Replace with your Docker output from the commands above.
  
 ```
-  Calendar API integration (Express + PostgreSQL)
-    authentication
-      ✔ rejects an anonymous request and creates nothing
-    GET /api/events/circles
-      ✔ returns only the caller’s groups
-    POST /api/events
-      ✔ creates one event, RSVPs the creator and syncs it to Google
-      ✔ rejects invalid input with 400 and saves nothing
-      ✔ returns 403 for a group the user is not in and saves nothing
-      ✔ still saves the event, unsynced, when Google fails
-      ✔ works when Google is not configured
-    GET /api/events
-      ✔ returns the group’s events in date order with RSVPs, the caller’s status and expenses
-      ✔ never shows events from groups the caller is not in
-      ✔ returns an empty list outside the requested range
-      ✔ rejects a bad range with 400
-    POST /api/events/:id/rsvp
-      ✔ saves a status and updates it in place (one row per person)
-      ✔ returns 404 for a non-member and saves nothing
-      ✔ returns 400 for an unknown status or a bad id and saves nothing
-    GET /events page
-      ✔ redirects a signed-out visitor to /login
-      ✔ renders the calendar page for a signed-in user
- 
-  Calendar wiring in the real app
-    ✔ GET /api/events/circles is called by events.js and mounted behind login
-    ✔ GET /api/events is called by events.js and mounted behind login
-    ✔ POST /api/events is called by events.js and mounted behind login
-    ✔ POST /api/events/1/rsvp is called by events.js and mounted behind login
-    ✔ redirects /events to /login when signed out
-    ✔ serves every /resources file that events.html links to
- 
-  Calendar login check (session)
-    ✔ finds the user id in the common session shapes
-    ✔ treats a missing or empty session as signed out
- 
-  calendar-core
-    monthGrid
-      ✔ lays out October 2026 in 5 Sunday-first weeks (Oct 1 is a Thursday)
-      ✔ marks days outside the month
-      ✔ uses 6 weeks when the month needs them
-      ✔ handles leap-year February
-    week helpers
-      ✔ weekDays returns Sunday through Saturday
-      ✔ rangeFor covers exactly what each view displays
-      ✔ shiftAnchor moves by week or month and crosses year boundaries
-      ✔ titleFor formats month and week headings
-    dates and times
-      ✔ parseISO and toISO round-trip
-      ✔ formatTime converts 24h to 12h
-      ✔ formatDay gives weekday, month and day
-    groupByDate
-      ✔ groups by date and sorts each day by start time
-    rsvp and money
-      ✔ adjustRsvp moves a vote without mutating the input
-      ✔ adjustRsvp handles a first-time response
-      ✔ estPerPerson matches the wireframe ($355 over 8 people = $44.38)
-      ✔ estPerPerson avoids float drift and divide-by-zero
- 
-  calendar-core: add to my calendar
-    googleCalendarUrl
-      ✔ builds a Google Calendar template link with the event details
-      ✔ uses the time zone it is given
-      ✔ omits location when there is none
-      ✔ survives characters that would break a query string
-      ✔ defaults to a one-hour event when there is no end time, capped at 23:59
-    buildIcs
-      ✔ produces a valid single-event calendar with CRLF line endings
-      ✔ includes a stable UID, UTC timestamp, and floating start/end times
-      ✔ escapes commas, semicolons, backslashes and newlines
-      ✔ omits LOCATION when there is none
-      ✔ folds long lines to 75 octets without losing text
-    icsFilename
-      ✔ makes a safe file name from the title
- 
-  calendar-core: who responded
-    ✔ groupPeople lists names by answer, with "You" first
-    ✔ groupPeople copes with nobody having answered, and ignores unknown answers
-    ✔ withMyStatus changes only my answer and does not change the original list
-    ✔ withMyStatus adds me when I had not answered yet
- 
-  gcal service
-    ✔ buildBody maps an event to a Google Calendar resource
-    ✔ omits location when there is none
-    ✔ createEvent inserts into the configured calendar and returns the Google id
-    ✔ updateEvent and deleteEvent target the right Google event
-    ✔ propagates Google errors so the caller can decide what to do
-    ✔ fromEnv returns null when credentials are missing
- 
-  Calendar with a real login (end to end)
-    signed out
-      ✔ sends a visitor to /login and refuses the API
-    signed in
-      ✔ shows the Events page
-      ✔ lists only my groups
-      ✔ lists my events with everything the page shows, read from the database
-      ✔ shows each person their own answer
-      ✔ creates an event that the list then shows
-      ✔ saves an RSVP that the list shows afterwards
-      ✔ keeps other groups private
-    expenses attached to events (POST /api/expenses with eventId)
-      ✔ attaches the expense to the event, and the calendar then shows it
-      ✔ still works with no event (event_id stays empty)
-      ✔ rejects an event from another group and saves nothing
-      ✔ rejects an event id that is not a positive whole number and saves nothing
-      ✔ rejects an event that does not exist and saves nothing
-    signing out
-      ✔ ends the session, so the API refuses again
- 
-  Calendar validation (unit)
-    validateEvent
-      ✔ accepts a complete event and returns clean values
-      ✔ rejects a missing title
-      ✔ rejects an end time that is not after the start time
-      ✔ rejects impossible dates and malformed times
-      ✔ rejects group ids that are not positive whole numbers
-      ✔ enforces length limits and handles a missing body
-      ✔ reports every problem at once
-    validateRange
-      ✔ accepts a normal month-sized range
-      ✔ rejects missing, malformed, reversed and oversized ranges
-    validateRsvp
-      ✔ accepts going, maybe and no with a numeric id
-      ✔ rejects unknown statuses and bad ids
-    helpers
-      ✔ isRealDate understands leap years
-      ✔ toId only accepts positive whole numbers
- 
-  Events: database rules (PostgreSQL)
-    ✔ rejects an event that ends before, or exactly when, it starts
-    ✔ accepts an event with no end time, and the store reports its end as null
-    ✔ counts an event as synced only when it has a Google id
-    ✔ allows only going, maybe or no, and one RSVP per person per event
-    ✔ deletes an event’s RSVPs with the event
-    ✔ keeps expenses when their event is deleted, and clears the link
-    ✔ deletes a group’s events, RSVPs and expenses when the group is deleted
- 
- 
-  95 passing
+tests-1    |   Calendar API integration (Express + PostgreSQL)
+tests-1    |     authentication
+tests-1    |       ✔ rejects an anonymous request and creates nothing
+tests-1    |     GET /api/events/circles
+tests-1    |       ✔ returns only the caller’s groups
+tests-1    |     POST /api/events
+tests-1    |       ✔ creates one event, RSVPs the creator and syncs it to Google
+tests-1    |       ✔ rejects invalid input with 400 and saves nothing
+tests-1    |       ✔ returns 403 for a group the user is not in and saves nothing
+tests-1    |       ✔ still saves the event, unsynced, when Google fails
+tests-1    |       ✔ works when Google is not configured
+tests-1    |     GET /api/events
+tests-1    |       ✔ returns the group’s events in date order with RSVPs, the caller’s status and expenses
+tests-1    |       ✔ never shows events from groups the caller is not in
+tests-1    |       ✔ returns an empty list outside the requested range
+tests-1    |       ✔ rejects a bad range with 400
+tests-1    |     POST /api/events/:id/rsvp
+tests-1    |       ✔ saves a status and updates it in place (one row per person)
+tests-1    |       ✔ returns 404 for a non-member and saves nothing
+tests-1    |       ✔ returns 400 for an unknown status or a bad id and saves nothing
+tests-1    |     GET /events page
+tests-1    |       ✔ redirects a signed-out visitor to /login
+tests-1    |       ✔ renders the calendar page for a signed-in user
+tests-1    | 
+tests-1    |   Calendar wiring in the real app
+tests-1    |     ✔ GET /api/events/circles is called by events.js and mounted behind login
+tests-1    |     ✔ GET /api/events is called by events.js and mounted behind login
+tests-1    |     ✔ POST /api/events is called by events.js and mounted behind login
+tests-1    |     ✔ POST /api/events/1/rsvp is called by events.js and mounted behind login
+tests-1    |     ✔ redirects /events to /login when signed out
+tests-1    |     ✔ serves every /resources file that events.html links to
+tests-1    | 
+tests-1    |   Calendar login check (session)
+tests-1    |     ✔ finds the user id in the common session shapes
+tests-1    |     ✔ treats a missing or empty session as signed out
+tests-1    | 
+tests-1    |   calendar-core
+tests-1    |     monthGrid
+tests-1    |       ✔ lays out October 2026 in 5 Sunday-first weeks (Oct 1 is a Thursday)
+tests-1    |       ✔ marks days outside the month
+tests-1    |       ✔ uses 6 weeks when the month needs them
+tests-1    |       ✔ handles leap-year February
+tests-1    |     week helpers
+tests-1    |       ✔ weekDays returns Sunday through Saturday
+tests-1    |       ✔ rangeFor covers exactly what each view displays
+tests-1    |       ✔ shiftAnchor moves by week or month and crosses year boundaries
+tests-1    |       ✔ titleFor formats month and week headings
+tests-1    |     dates and times
+tests-1    |       ✔ parseISO and toISO round-trip
+tests-1    |       ✔ formatTime converts 24h to 12h
+tests-1    |       ✔ formatDay gives weekday, month and day
+tests-1    |     groupByDate
+tests-1    |       ✔ groups by date and sorts each day by start time
+tests-1    |     rsvp and money
+tests-1    |       ✔ adjustRsvp moves a vote without mutating the input
+tests-1    |       ✔ adjustRsvp handles a first-time response
+tests-1    |       ✔ estPerPerson matches the wireframe ($355 over 8 people = $44.38)
+tests-1    |       ✔ estPerPerson avoids float drift and divide-by-zero
+tests-1    | 
+tests-1    |   calendar-core: add to my calendar
+tests-1    |     googleCalendarUrl
+tests-1    |       ✔ builds a Google Calendar template link with the event details
+tests-1    |       ✔ uses the time zone it is given
+tests-1    |       ✔ omits location when there is none
+tests-1    |       ✔ survives characters that would break a query string
+tests-1    |       ✔ defaults to a one-hour event when there is no end time, capped at 23:59
+tests-1    |     buildIcs
+tests-1    |       ✔ produces a valid single-event calendar with CRLF line endings
+tests-1    |       ✔ includes a stable UID, UTC timestamp, and floating start/end times
+tests-1    |       ✔ escapes commas, semicolons, backslashes and newlines
+tests-1    |       ✔ omits LOCATION when there is none
+tests-1    |       ✔ folds long lines to 75 octets without losing text
+tests-1    |     icsFilename
+tests-1    |       ✔ makes a safe file name from the title
+tests-1    | 
+tests-1    |   calendar-core: who responded
+tests-1    |     ✔ groupPeople lists names by answer, with "You" first
+tests-1    |     ✔ groupPeople copes with nobody having answered, and ignores unknown answers
+tests-1    |     ✔ withMyStatus changes only my answer and does not change the original list
+tests-1    |     ✔ withMyStatus adds me when I had not answered yet
+tests-1    | 
+tests-1    |   gcal service
+tests-1    |     ✔ buildBody maps an event to a Google Calendar resource
+tests-1    |     ✔ omits location when there is none
+tests-1    |     ✔ createEvent inserts into the configured calendar and returns the Google id
+tests-1    |     ✔ updateEvent and deleteEvent target the right Google event
+tests-1    |     ✔ propagates Google errors so the caller can decide what to do
+tests-1    |     ✔ fromEnv returns null when credentials are missing
+tests-1    | 
+tests-1    |   Calendar with a real login (end to end)
+tests-1    |     signed out
+tests-1    |       ✔ sends a visitor to /login and refuses the API
+tests-1    |     signed in
+tests-1    |       ✔ shows the Events page
+tests-1    |       ✔ lists only my groups
+tests-1    |       ✔ lists my events with everything the page shows, read from the database
+tests-1    |       ✔ shows each person their own answer
+tests-1    |       ✔ creates an event that the list then shows
+tests-1    |       ✔ saves an RSVP that the list shows afterwards
+tests-1    |       ✔ keeps other groups private
+tests-1    |     expenses attached to events (POST /api/expenses with eventId)
+tests-1    |       ✔ attaches the expense to the event, and the calendar then shows it
+tests-1    |       ✔ still works with no event (event_id stays empty)
+tests-1    |       ✔ rejects an event from another group and saves nothing
+tests-1    |       ✔ rejects an event id that is not a positive whole number and saves nothing
+tests-1    |       ✔ rejects an event that does not exist and saves nothing
+tests-1    |     signing out
+tests-1    |       ✔ ends the session, so the API refuses again
+tests-1    | 
+tests-1    |   Calendar validation (unit)
+tests-1    |     validateEvent
+tests-1    |       ✔ accepts a complete event and returns clean values
+tests-1    |       ✔ rejects a missing title
+tests-1    |       ✔ rejects an end time that is not after the start time
+tests-1    |       ✔ rejects impossible dates and malformed times
+tests-1    |       ✔ rejects group ids that are not positive whole numbers
+tests-1    |       ✔ enforces length limits and handles a missing body
+tests-1    |       ✔ reports every problem at once
+tests-1    |     validateRange
+tests-1    |       ✔ accepts a normal month-sized range
+tests-1    |       ✔ rejects missing, malformed, reversed and oversized ranges
+tests-1    |     validateRsvp
+tests-1    |       ✔ accepts going, maybe and no with a numeric id
+tests-1    |       ✔ rejects unknown statuses and bad ids
+tests-1    |     helpers
+tests-1    |       ✔ isRealDate understands leap years
+tests-1    |       ✔ toId only accepts positive whole numbers
+tests-1    | 
+tests-1    | 
+tests-1    |   Events: database rules (PostgreSQL)
+db-test-1  | 2026-11-30 05:58:12.380 UTC [115] ERROR:  new row for relation "events" violates check constraint "chk_events_dates"
+db-test-1  | 2026-11-30 05:58:12.380 UTC [115] DETAIL:  Failing row contains (11, 9, 17, Rules 88e2130d 2, null, 2031-07-01 20:00:00, 2031-07-01 19:00:00, null).
+db-test-1  | 2026-11-30 05:58:12.380 UTC [115] STATEMENT:  INSERT INTO events (circle_id, created_by, title, starts_at, ends_at, google_calendar_id)
+db-test-1  |         VALUES (9, 17, 'Rules 88e2130d 2', '2031-07-01 20:00', '2031-07-01 19:00', null) RETURNING event_id
+db-test-1  | 2026-11-30 05:58:12.382 UTC [115] ERROR:  new row for relation "events" violates check constraint "chk_events_dates"
+db-test-1  | 2026-11-30 05:58:12.382 UTC [115] DETAIL:  Failing row contains (12, 9, 17, Rules 88e2130d 2, null, 2031-07-01 20:00:00, 2031-07-01 20:00:00, null).
+db-test-1  | 2026-11-30 05:58:12.382 UTC [115] STATEMENT:  INSERT INTO events (circle_id, created_by, title, starts_at, ends_at, google_calendar_id)
+db-test-1  |         VALUES (9, 17, 'Rules 88e2130d 2', '2031-07-01 20:00', '2031-07-01 20:00', null) RETURNING event_id
+tests-1    |     ✔ rejects an event that ends before, or exactly when, it starts
+tests-1    |     ✔ accepts an event with no end time, and the store reports its end as null
+tests-1    |     ✔ counts an event as synced only when it has a Google id
+db-test-1  | 2026-11-30 05:58:12.416 UTC [115] ERROR:  new row for relation "event_rsvps" violates check constraint "chk_rsvp_status"
+db-test-1  | 2026-11-30 05:58:12.416 UTC [115] DETAIL:  Failing row contains (17, 17, yes).
+db-test-1  | 2026-11-30 05:58:12.416 UTC [115] STATEMENT:  INSERT INTO event_rsvps (event_id, user_id, status) VALUES (17, 17, 'yes')
+db-test-1  | 2026-11-30 05:58:12.422 UTC [115] ERROR:  duplicate key value violates unique constraint "pk_event_rsvps"
+db-test-1  | 2026-11-30 05:58:12.422 UTC [115] DETAIL:  Key (event_id, user_id)=(17, 17) already exists.
+db-test-1  | 2026-11-30 05:58:12.422 UTC [115] STATEMENT:  INSERT INTO event_rsvps (event_id, user_id, status) VALUES (17, 17, 'maybe')
+tests-1    |     ✔ allows only going, maybe or no, and one RSVP per person per event
+tests-1    |     ✔ deletes an event’s RSVPs with the event
+tests-1    |     ✔ keeps expenses when their event is deleted, and clears the link
+tests-1    |     ✔ deletes a group’s events, RSVPs and expenses when the group is deleted
+tests-1    | 
+tests-1    |   195 passing (2s)
+tests-1    | 
+tests-1 exited with code 0
 ```
  
 ## Not covered yet
