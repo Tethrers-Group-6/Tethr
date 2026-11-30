@@ -43,6 +43,11 @@ function buildPayload(values) {
         payload.note = note;
     }
 
+    // Set when the person came from the calendar (/expenses?circle=3&event=7)
+    if (values.eventId) {
+        payload.eventId = Number(values.eventId);
+    }
+
     return payload;
 }
 
@@ -199,6 +204,13 @@ async function loadCircles() {
 
 // Submit
 
+// The event id from the URL, but only while the chosen circle is the circle that event is in
+function eventForCircle(circleId) {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('event') && params.get('circle') === String(circleId) ? params.get('event') : null;
+}
+
+
 function readForm() {
     const checked = document.querySelectorAll('#participants input:checked');
     return {
@@ -207,7 +219,8 @@ function readForm() {
         amount: document.getElementById('amount').value,
         expenseDate: document.getElementById('expense-date').value,
         note: document.getElementById('note').value,
-        participantIds: Array.from(checked).map(box => box.value)
+        participantIds: Array.from(checked).map(box => box.value),
+        eventId: eventForCircle(document.getElementById('circle').value)
     };
 }
 
@@ -273,6 +286,10 @@ function init() {
     });
 
     loadCircles();
+
+    if (eventForCircle(new URLSearchParams(window.location.search).get('circle'))) {
+        showNotice('This expense will be attached to the event you picked on the calendar.');
+    }
 }
 
 
