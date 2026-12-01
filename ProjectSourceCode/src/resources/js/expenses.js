@@ -64,6 +64,7 @@ function showNotice(message) {
     const notice = document.getElementById('notice');
     notice.textContent = message;
     notice.hidden = false;
+    notice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 
@@ -71,6 +72,7 @@ function showError(message) {
     const box = document.getElementById('form-error');
     box.textContent = message;
     box.hidden = false;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 
@@ -126,7 +128,9 @@ function renderResult(expense, circleId) {
     });
 
     document.getElementById('result-link').href = '/circles/' + encodeURIComponent(circleId);
-    document.getElementById('result').hidden = false;
+    const result = document.getElementById('result');
+    result.hidden = false;
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 
