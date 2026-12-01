@@ -1,14 +1,16 @@
-// Calendar page: rendering and events only. Date math lives in calendar-core.js.
+// Events page (views/events.html): draws the calendar and talks to /api/events.
+// Date and money math lives in calendar-core.js; all data comes from the server (the database).
 (function () {
   const C = window.CalendarCore;
   const $ = (id) => document.getElementById(id);
+  const TIME_ZONE = 'America/Denver'; // keep in sync with CALENDAR_TIMEZONE in .env
   const state = { view: 'month', anchor: new Date(), circle: '', events: [], circles: [], selectedId: null };
   let loadToken = 0;
-  const TIME_ZONE = 'America/Denver'; // keep in sync with CALENDAR_TIMEZONE in .env
 
   const cal = $('calendar'), detail = $('detail'), label = $('range-label'), statusEl = $('status');
-  const filter = $('circle-filter'), dialog = $('event-dialog'), form = $('event-form');
-  const formError = $('form-error'), submitBtn = $('submit'), circleSelect = $('f-circle');
+  const filter = $('circle-filter'), form = $('event-form'), formError = $('form-error');
+  const submitBtn = $('submit'), circleSelect = $('f-circle'), modalEl = $('newEventModal');
+  const modal = () => bootstrap.Modal.getOrCreateInstance(modalEl);
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,7 +28,7 @@
   const selected = () => state.events.filter((e) => e.id === state.selectedId)[0] || null;
 
   function chip(e, withTime) {
-    return '<button type="button" class="chip c' + (e.circleId % 4) + '" data-id="' + e.id +
+    return '<button type="button" class="cal-chip c' + (e.circleId % 4) + '" data-id="' + e.id +
       '" aria-pressed="' + (e.id === state.selectedId) + '" title="' + esc(e.title + ' (' + e.circle + ')') + '">' +
       (withTime ? '<span class="t">' + C.formatTime(e.startTime) + '</span> ' : '') + esc(e.title) + '</button>';
   }
@@ -34,11 +36,11 @@
   function renderMonth() {
     const byDate = C.groupByDate(visible());
     const today = C.toISO(new Date());
-    let html = '<div class="weekdays">' + C.DAYS.map((d) => '<span>' + d + '</span>').join('') + '</div><div class="grid">';
+    let html = '<div class="cal-weekdays">' + C.DAYS.map((d) => '<span>' + d + '</span>').join('') + '</div><div class="cal-grid">';
     C.monthGrid(state.anchor.getFullYear(), state.anchor.getMonth()).forEach((week) => week.forEach((cell) => {
       const isToday = cell.iso === today;
-      html += '<div class="cell' + (cell.inMonth ? '' : ' other') + (isToday ? ' today' : '') + '"' +
-        (isToday ? ' aria-current="date"' : '') + '><span class="num">' + cell.date.getDate() + '</span>' +
+      html += '<div class="cal-cell' + (cell.inMonth ? '' : ' other') + (isToday ? ' today' : '') + '"' +
+        (isToday ? ' aria-current="date"' : '') + '><span class="cal-num">' + cell.date.getDate() + '</span>' +
         (byDate[cell.iso] || []).map((e) => chip(e, false)).join('') + '</div>';
     }));
     cal.innerHTML = html + '</div>';
@@ -47,12 +49,12 @@
   function renderWeek() {
     const byDate = C.groupByDate(visible());
     const today = C.toISO(new Date());
-    let html = '<div class="grid week">';
+    let html = '<div class="cal-grid cal-week">';
     C.weekDays(state.anchor).forEach((d) => {
       const iso = C.toISO(d), evs = byDate[iso] || [];
-      html += '<div class="daycol' + (iso === today ? ' today' : '') + '"' + (iso === today ? ' aria-current="date"' : '') + '>' +
-        '<div class="dayhead"><span>' + C.DAYS[d.getDay()] + '</span><strong>' + d.getDate() + '</strong></div>' +
-        (evs.length ? evs.map((e) => chip(e, true)).join('') : '<p class="none">No events</p>') + '</div>';
+      html += '<div class="cal-daycol' + (iso === today ? ' today' : '') + '"' + (iso === today ? ' aria-current="date"' : '') + '>' +
+        '<div class="cal-dayhead"><span>' + C.DAYS[d.getDay()] + '</span><strong>' + d.getDate() + '</strong></div>' +
+        (evs.length ? evs.map((e) => chip(e, true)).join('') : '<p class="cal-none">No events</p>') + '</div>';
     });
     cal.innerHTML = html + '</div>';
   }
@@ -60,31 +62,36 @@
   function renderDetail() {
     const e = selected();
     if (!e || visible().indexOf(e) === -1) {
-      detail.innerHTML = '<p class="empty">Select an event to see its details, RSVP, and expenses.</p>';
+      detail.innerHTML = '<p class="cal-empty">Select an event to see its details, RSVP, and expenses.</p>';
       return;
     }
     const r = e.rsvp, people = r.going + r.maybe + r.no;
+    const names = C.groupPeople(e.people);
+    const peopleHtml = [['going', 'Going'], ['maybe', 'Maybe'], ['no', 'Can\u2019t go']]
+      .filter((g) => names[g[0]].length)
+      .map((g) => '<p><strong>' + g[1] + ':</strong> ' + names[g[0]].map(esc).join(', ') + '</p>').join('');
     const rows = (e.expenses || []).map((x) =>
-      '<li><span>' + esc(x.name) + '</span><strong>' + C.money(Math.round(x.amount * 100)) + '</strong></li>').join('');
-    const btn = (s, text) => '<button type="button" class="btn" data-rsvp="' + s + '" aria-pressed="' + (e.myStatus === s) + '">' + text + '</button>';
+      '<li><span>' + esc(x.name) + '</span><strong>' + C.money(x.amountCents) + '</strong></li>').join('');
+    const btn = (s, text) => '<button type="button" class="btn btn-sm btn-outline-tethr-blue" data-rsvp="' + s +
+      '" aria-pressed="' + (e.myStatus === s) + '">' + text + '</button>';
     detail.innerHTML =
-      '<h2>' + esc(e.title) + '</h2>' +
-      '<p class="when">' + C.formatDay(e.date) + ', ' + C.formatTime(e.startTime) +
+      '<h2 class="h5 mb-1">' + esc(e.title) + '</h2>' +
+      '<p class="cal-when">' + C.formatDay(e.date) + ', ' + C.formatTime(e.startTime) +
         (e.endTime ? ' \u2013 ' + C.formatTime(e.endTime) : '') + ' \u00b7 ' + esc(e.circle) + '</p>' +
-      (e.location ? '<h3>Location</h3><p>' + esc(e.location) + '</p>' : '') +
+      (e.location ? '<h3>Location</h3><p class="mb-0">' + esc(e.location) + '</p>' : '') +
       '<h3>RSVP (' + r.going + ' going, ' + r.maybe + ' maybe, ' + r.no + ' no)</h3>' +
-      '<div class="avatars" aria-hidden="true">' + '<span></span>'.repeat(r.going) + '</div>' +
-      '<div class="rsvp" role="group" aria-label="Your RSVP">' + btn('going', 'Going') + btn('maybe', 'Maybe') + btn('no', 'Can\u2019t') + '</div>' +
+      '<div class="cal-people">' + peopleHtml + '</div>' +
+      '<div class="cal-rsvp" role="group" aria-label="Your RSVP">' + btn('going', 'Going') + btn('maybe', 'Maybe') + btn('no', 'Can\u2019t') + '</div>' +
       '<h3>Event expenses</h3>' +
-      (rows ? '<ul class="expenses">' + rows + '</ul>' : '<p class="empty">No expenses yet.</p>') +
-      (rows ? '<div class="estimate"><span>Est. per person:</span><span>' + C.money(C.estPerPerson(e.expenses, people)) + '</span></div>' : '<div class="estimate"></div>') +
-      '<div class="stack">' +
-        '<a class="btn block" href="/expenses?event=' + e.id + '">+ Add Expense to Event</a>' +
-        '<a class="btn btn-blue block" href="' + esc(C.googleCalendarUrl(e, TIME_ZONE)) + '" target="_blank" rel="noopener noreferrer"' +
+      (rows ? '<ul class="cal-expenses">' + rows + '</ul>' : '<p class="cal-empty">No expenses yet.</p>') +
+      (rows && people ? '<div class="cal-estimate"><span>Est. per person:</span><span>' + C.money(C.estPerPerson(e.expenses, people)) + '</span></div>' : '<div class="cal-estimate"></div>') +
+      '<div class="cal-stack">' +
+        '<a class="btn btn-outline-secondary" href="/expenses?circle=' + e.circleId + '&event=' + e.id + '">+ Add Expense to Event</a>' +
+        '<a class="btn btn-tethr-blue" href="' + esc(C.googleCalendarUrl(e, TIME_ZONE)) + '" target="_blank" rel="noopener noreferrer"' +
           ' aria-label="Add to Google Calendar (opens in a new tab)">Add to Google Calendar</a>' +
-        '<button type="button" class="btn block" data-ics="1">Download .ics (Apple, Outlook)</button>' +
+        '<button type="button" class="btn btn-outline-secondary" data-ics="1">Download .ics (Apple, Outlook)</button>' +
       '</div>' +
-      '<p class="sync">' + (e.synced ? 'Synced to Google Calendar' : 'Not synced to Google Calendar yet') + '</p>';
+      '<p class="cal-sync">' + (e.synced ? 'Synced to Google Calendar' : 'Not synced to Google Calendar yet') + '</p>';
   }
 
   function render() {
@@ -102,8 +109,9 @@
       .then((data) => { if (token === loadToken) { state.events = data; statusEl.textContent = ''; } })
       .catch((err) => {
         if (token !== loadToken) return;
+        if (err.status === 401) { window.location.href = '/login'; return; }
         state.events = [];
-        statusEl.textContent = err.status === 401 ? 'Please log in to see your calendar.' : 'Events could not be loaded. Try again.';
+        statusEl.textContent = 'Events could not be loaded. Try again.';
       })
       .then(() => { if (token === loadToken) render(); });
   }
@@ -114,7 +122,18 @@
       const opts = rows.map((c) => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('');
       filter.innerHTML = '<option value="">All groups</option>' + opts;
       circleSelect.innerHTML = rows.length ? opts : '<option value="">No groups yet</option>';
+      // /events?circle=3 opens with that group already chosen
+      const wanted = new URLSearchParams(window.location.search).get('circle');
+      if (wanted && rows.some((c) => String(c.id) === wanted)) { state.circle = wanted; filter.value = wanted; }
     }).catch(() => {});
+  }
+
+  function downloadIcs(e) {
+    const url = URL.createObjectURL(new Blob([C.buildIcs(e)], { type: 'text/calendar;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = C.icsFilename(e);
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // Navigation and view controls
@@ -128,21 +147,12 @@
   filter.addEventListener('change', () => { state.circle = filter.value; render(); });
 
   cal.addEventListener('click', (ev) => {
-    const c = ev.target.closest('.chip');
+    const c = ev.target.closest('.cal-chip');
     if (!c) return;
     state.selectedId = Number(c.getAttribute('data-id'));
     render();
   });
 
-  function downloadIcs(e) {
-    const url = URL.createObjectURL(new Blob([C.buildIcs(e)], { type: 'text/calendar;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = C.icsFilename(e);
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  // RSVP: update immediately, undo if the server rejects it
   detail.addEventListener('click', (ev) => {
     const e = selected();
     if (e && ev.target.closest('[data-ics]')) { downloadIcs(e); return; }
@@ -150,33 +160,37 @@
     if (!b || !e) return;
     const next = b.getAttribute('data-rsvp'), prev = e.myStatus;
     if (prev === next) return;
-    const before = e.rsvp;
-    e.rsvp = C.adjustRsvp(before, prev, next); e.myStatus = next;
+    // Update the screen right away; undo it if the server says no
+    const before = { rsvp: e.rsvp, people: e.people, myStatus: prev };
+    e.rsvp = C.adjustRsvp(e.rsvp, prev, next);
+    e.people = C.withMyStatus(e.people, next);
+    e.myStatus = next;
     renderDetail();
     api('/api/events/' + e.id + '/rsvp', { method: 'POST', body: { status: next } })
       .catch(() => {
-        e.rsvp = before; e.myStatus = prev; renderDetail();
+        e.rsvp = before.rsvp; e.people = before.people; e.myStatus = before.myStatus;
+        renderDetail();
         statusEl.textContent = 'Your RSVP did not save. Try again.';
       });
   });
 
-  // New event dialog
-  $('new-event').addEventListener('click', () => {
+  // New Event window
+  $('new-event').addEventListener('click', () => modal().show());
+  modalEl.addEventListener('show.bs.modal', () => {
     form.reset();
-    formError.textContent = state.circles.length ? '' : 'Join or create a group first.';
+    formError.hidden = true;
+    formError.textContent = '';
     submitBtn.disabled = !state.circles.length;
+    if (!state.circles.length) { formError.textContent = 'Join or create a group first.'; formError.hidden = false; }
     const e = selected();
     $('f-date').value = e ? e.date : C.toISO(new Date());
     if (state.circle) circleSelect.value = state.circle;
-    dialog.showModal();
-    $('f-title').focus();
   });
-  $('cancel').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
+  modalEl.addEventListener('shown.bs.modal', () => $('f-title').focus());
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    formError.textContent = '';
+    formError.hidden = true;
     submitBtn.disabled = true;
     api('/api/events', {
       method: 'POST',
@@ -185,13 +199,15 @@
         startTime: $('f-start').value, endTime: $('f-end').value, location: $('f-location').value,
       },
     }).then((created) => {
-      dialog.close();
+      modal().hide();
       state.circle = ''; filter.value = '';
       state.anchor = C.parseISO(created.date);
       state.selectedId = created.id;
       return load();
-    }).catch((err) => { formError.textContent = err.message; })
-      .then(() => { submitBtn.disabled = !state.circles.length; });
+    }).catch((err) => {
+      if (err.status === 401) { window.location.href = '/login'; return; }
+      formError.textContent = err.message; formError.hidden = false;
+    }).then(() => { submitBtn.disabled = !state.circles.length; });
   });
 
   loadCircles().then(load);

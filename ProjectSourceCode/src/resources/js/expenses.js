@@ -43,6 +43,11 @@ function buildPayload(values) {
         payload.note = note;
     }
 
+    // Set when the person came from the calendar (/expenses?circle=3&event=7)
+    if (values.eventId) {
+        payload.eventId = Number(values.eventId);
+    }
+
     return payload;
 }
 
@@ -59,6 +64,7 @@ function showNotice(message) {
     const notice = document.getElementById('notice');
     notice.textContent = message;
     notice.hidden = false;
+    notice.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 
@@ -66,6 +72,7 @@ function showError(message) {
     const box = document.getElementById('form-error');
     box.textContent = message;
     box.hidden = false;
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 
@@ -121,7 +128,9 @@ function renderResult(expense, circleId) {
     });
 
     document.getElementById('result-link').href = '/circles/' + encodeURIComponent(circleId);
-    document.getElementById('result').hidden = false;
+    const result = document.getElementById('result');
+    result.hidden = false;
+    result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 
@@ -199,6 +208,13 @@ async function loadCircles() {
 
 // Submit
 
+// The event id from the URL, but only while the chosen circle is the circle that event is in
+function eventForCircle(circleId) {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('event') && params.get('circle') === String(circleId) ? params.get('event') : null;
+}
+
+
 function readForm() {
     const checked = document.querySelectorAll('#participants input:checked');
     return {
@@ -207,7 +223,8 @@ function readForm() {
         amount: document.getElementById('amount').value,
         expenseDate: document.getElementById('expense-date').value,
         note: document.getElementById('note').value,
-        participantIds: Array.from(checked).map(box => box.value)
+        participantIds: Array.from(checked).map(box => box.value),
+        eventId: eventForCircle(document.getElementById('circle').value)
     };
 }
 
@@ -273,6 +290,10 @@ function init() {
     });
 
     loadCircles();
+
+    if (eventForCircle(new URLSearchParams(window.location.search).get('circle'))) {
+        showNotice('This expense will be attached to the event you picked on the calendar.');
+    }
 }
 
 

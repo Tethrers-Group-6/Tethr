@@ -3,7 +3,7 @@
 ## 1. Scope
 - Feature 1: Join a circle with an invite code (Dylan). As a user, I can join my friends' circle using a code they send me.
 - Feature 2: Edit my profile (Pearl). As a user, I can change my display name and add my Venmo username so friends know who I am and how to pay me.
-- Feature 3: The group calendar (name). As a user, I can see my groups' events in a month or week view, create an event for one of my groups, say whether I'm going, and add the event to my own calendar. 
+- Feature 3: The group calendar (Sneha). As a user, I can see my groups' events in a month or week view, create an event for one of my groups, say whether I'm going, and add the event to my own calendar. 
 - Feature 4: Register As a user, I can create a profile that saves my transactions, circles, and credentials.
 
 ## 2. Acceptance criteria
@@ -72,30 +72,30 @@ Intended users: college students who split costs with friends or roommates. Plan
 - Tester: planned T2 | Actual result: Not run | Status: Not run | Issues: None yet
 
 ### UAT-E1: Create an event, valid details
-- Preconditions: logged in; member of the circle "Apartment Roommates"; on the Calendar page.
+- Preconditions: logged in; member of the circle "Apartment Roommates"; on the Events page.
 - Test data: group "Apartment Roommates"; name "Pizza night"; date: next Friday; 6:00 PM to 8:00 PM; location "Apt 204"
-- Steps: 1. Click "+ New Event". 2. Choose "Apartment Roommates" in "Group". 3. Type Pizza night in "Event name". 4. Set the date to next Friday, "Start" to 6:00 PM and "End" to 8:00 PM. 5. Type Apt 204 in "Location (optional)". 6. Click "Create event".
+- Steps: 1. Click "+ New Event". 2. Choose "Apartment Roommates" in "Group". 3. Type Pizza night in "Event name". 4. Set the date to next Friday, "Start" to 6:00 PM and "End" to 8:00 PM. 5. Type Apt 204 in "Location (optional)". 6. Click "Create Event".
 - Expected: window closes; the calendar shows the month of that Friday; a "Pizza night" tag appears on that day; clicking it shows "Apartment Roommates", the time 6:00 PM - 8:00 PM, location "Apt 204", "RSVP (1 going, 0 maybe, 0 no)", and "Going" highlighted.
 - Tester: planned T1 | Actual result: Not run | Status: Not run | Issues: None yet
 
 ### UAT-E2: Create an event, end time before start time
-- Preconditions: logged in; on the Calendar page.
+- Preconditions: logged in; on the Events page.
 - Test data: group "Apartment Roommates"; name "Pizza night"; start 8:00 PM; end 6:00 PM
-- Steps: 1. Click "+ New Event". 2. Choose the group and type Pizza night. 3. Set "Start" to 8:00 PM and "End" to 6:00 PM. 4. Click "Create event".
+- Steps: 1. Click "+ New Event". 2. Choose the group and type Pizza night. 3. Set "Start" to 8:00 PM and "End" to 6:00 PM. 4. Click "Create Event".
 - Expected: window stays open and shows "End time must be after start time."; no new event appears on the calendar.
 - Tester: planned T2 | Actual result: Not run | Status: Not run | Issues: None yet
 
 ### UAT-E3: Create an event, account with no groups
-- Preconditions: logged in with a new account that has not joined any circle; on the Calendar page.
+- Preconditions: logged in with a new account that has not joined any circle; on the Events page.
 - Test data: none
 - Steps: 1. Click "+ New Event".
-- Expected: window shows "Join or create a group first." and the "Create event" button cannot be clicked.
+- Expected: window shows "Join or create a group first." and the "Create Event" button cannot be clicked.
 - Tester: planned T2 | Actual result: Not run | Status: Not run | Issues: None yet
 
 ### UAT-E4: Month view, open and move around
 - Preconditions: logged in; at least two events this month and one next month.
 - Test data: none
-- Steps: 1. Open the Calendar page. 2. Note the heading and today's date. 3. Click the next arrow. 4. Click "Today".
+- Steps: 1. Open the Events page. 2. Note the heading and today's date. 3. Click the next arrow. 4. Click "Today".
 - Expected: step 2 shows the current month and year with today's date highlighted; step 3 shows next month's heading and its event; step 4 returns to the current month.
 - Tester: planned T1 | Actual result: Not run | Status: Not run | Issues: None yet
 

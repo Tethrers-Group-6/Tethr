@@ -47,7 +47,7 @@ function createEventsRouter({db, gcal = null, getUserId, viewsDir} = {}) {
 
   const requireUser = (req, res, next) => {
     const id = getUserId(req);
-    if (!id) return res.status(401).json({error: 'Please log in.'});
+    if (!id) return res.status(401).json({error: 'Not logged in'});
     req.userId = id;
     next();
   };

@@ -35,6 +35,10 @@ function formatMemberSince(value) {
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 }
 
+function normalizeVenmoUsername(value) {
+    return typeof value === 'string' ? value.trim().replace(/^@+/, '') : '';
+}
+
 
 // Rendering
 
@@ -61,12 +65,13 @@ function renderProfile(profile) {
 
     const venmo = document.getElementById('profile-venmo');
     venmo.replaceChildren();
-    if (profile.venmoUsername) {
+    const venmoUsername = normalizeVenmoUsername(profile.venmoUsername);
+    if (venmoUsername) {
         const link = document.createElement('a');
-        link.href = 'https://venmo.com/u/' + encodeURIComponent(profile.venmoUsername);
+        link.href = 'https://venmo.com/u/' + encodeURIComponent(venmoUsername);
         link.target = '_blank';
         link.rel = 'noopener';
-        link.textContent = '@' + profile.venmoUsername;
+        link.textContent = '@' + venmoUsername;
         venmo.className = 'col-7';
         venmo.appendChild(link);
     } else {
@@ -80,7 +85,7 @@ function renderProfile(profile) {
 
 function fillForm(profile) {
     document.getElementById('display-name').value = profile.displayName;
-    document.getElementById('venmo-username').value = profile.venmoUsername || '';
+    document.getElementById('venmo-username').value = normalizeVenmoUsername(profile.venmoUsername);
     document.getElementById('email').value = profile.email;
 }
 
@@ -182,5 +187,5 @@ if (typeof document !== 'undefined') {
 
 
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { initialsFor, formatMemberSince };
+    module.exports = { initialsFor, formatMemberSince, normalizeVenmoUsername };
 }

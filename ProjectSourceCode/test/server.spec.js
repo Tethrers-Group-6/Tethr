@@ -1,7 +1,7 @@
 const chai = require('chai');
 const chaiHttp = require('chai-http');
-const app = require('../app');
-const {db, pgp} = require('../src/db');
+const app = require('../index');
+const {db, pgp} = app; // index.js exposes the database connection the routes use
 const bcrypt = require('bcryptjs');
 
 chai.use(chaiHttp);
