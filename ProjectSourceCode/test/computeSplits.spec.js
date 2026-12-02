@@ -1,5 +1,6 @@
 const { expect } = require('chai');
 const computeSplits = require('../src/computeSplits');
+const { computeCustomSplits } = computeSplits;
 
 const sum = (splits) => splits.reduce((total, s) => total + s.amountCents, 0);
 
@@ -43,5 +44,50 @@ describe('computeSplits (unit)', () => {
 
   it('rejects duplicate participants', () => {
     expect(() => computeSplits(100, [1, 1])).to.throw('participants must be unique');
+  });
+});
+
+describe('computeCustomSplits (unit)', () => {
+  it('keeps each person\'s typed amount when they add up to the total', () => {
+    const result = computeCustomSplits(5000, [
+      { userId: 1, amountCents: 3000 },
+      { userId: 2, amountCents: 1250 },
+      { userId: 3, amountCents: 750 },
+    ]);
+    expect(result).to.deep.equal([
+      { userId: 1, amountCents: 3000 },
+      { userId: 2, amountCents: 1250 },
+      { userId: 3, amountCents: 750 },
+    ]);
+  });
+
+  it('leaves out people who owe $0', () => {
+    const result = computeCustomSplits(2000, [
+      { userId: 1, amountCents: 0 },
+      { userId: 2, amountCents: 2000 },
+    ]);
+    expect(result).to.deep.equal([{ userId: 2, amountCents: 2000 }]);
+  });
+
+  it('rejects amounts that do not add up to the total (under or over)', () => {
+    expect(() => computeCustomSplits(5000, [{ userId: 1, amountCents: 4999 }]))
+      .to.throw('the amounts must add up to the total');
+    expect(() => computeCustomSplits(5000, [{ userId: 1, amountCents: 3000 }, { userId: 2, amountCents: 2001 }]))
+      .to.throw('the amounts must add up to the total');
+  });
+
+  it('rejects negative or non-integer amounts', () => {
+    expect(() => computeCustomSplits(100, [{ userId: 1, amountCents: 150 }, { userId: 2, amountCents: -50 }]))
+      .to.throw('each amount must be zero or more');
+    expect(() => computeCustomSplits(100, [{ userId: 1, amountCents: 99.5 }, { userId: 2, amountCents: 0.5 }]))
+      .to.throw('each amount must be zero or more');
+  });
+
+  it('rejects duplicates, an empty list, and a bad total', () => {
+    expect(() => computeCustomSplits(100, [{ userId: 1, amountCents: 50 }, { userId: 1, amountCents: 50 }]))
+      .to.throw('participants must be unique');
+    expect(() => computeCustomSplits(100, [])).to.throw('need at least one participant');
+    expect(() => computeCustomSplits(0, [{ userId: 1, amountCents: 0 }]))
+      .to.throw('totalCents must be a positive integer');
   });
 });

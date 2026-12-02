@@ -21,4 +21,32 @@ function computeSplits(totalCents, userIds) {
     }));
   }
   
+// Custom split: the user types what each person owes (in cents).
+// shares: [{ userId, amountCents }]. The amounts must add up EXACTLY to totalCents.
+// People with $0 are left out, since they owe nothing for this expense.
+function computeCustomSplits(totalCents, shares) {
+    if (!Number.isInteger(totalCents) || totalCents <= 0) {
+      throw new Error('totalCents must be a positive integer');
+    }
+    if (!Array.isArray(shares) || shares.length === 0) {
+      throw new Error('need at least one participant');
+    }
+    if (new Set(shares.map((s) => s.userId)).size !== shares.length) {
+      throw new Error('participants must be unique');
+    }
+    if (!shares.every((s) => Number.isInteger(s.amountCents) && s.amountCents >= 0)) {
+      throw new Error('each amount must be zero or more');
+    }
+
+    const assigned = shares.reduce((total, s) => total + s.amountCents, 0);
+    if (assigned !== totalCents) {
+      throw new Error('the amounts must add up to the total');
+    }
+
+    return shares
+      .filter((s) => s.amountCents > 0)
+      .map((s) => ({ userId: s.userId, amountCents: s.amountCents }));
+  }
+
   module.exports = computeSplits;
+  module.exports.computeCustomSplits = computeCustomSplits;

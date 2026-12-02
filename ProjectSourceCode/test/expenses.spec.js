@@ -184,6 +184,84 @@ describe('POST /api/expenses (integration)', () => {
     expect(await countExpenses()).to.equal(0);
   });
 
+  it('saves a custom split with each person\'s typed amount (positive case)', async () => {
+    const res = await chai.request(makeApp(payer.user_id))
+      .post('/api/expenses')
+      .send(validBody({
+        amount: '50.00',
+        splitType: 'custom',
+        participantIds: undefined,
+        shares: [
+          { userId: payer.user_id, amount: '10' },
+          { userId: friend1.user_id, amount: '30.00' },
+          { userId: friend2.user_id, amount: '10.00' },
+        ],
+      }));
+
+    expect(res).to.have.status(201);
+    const expense = await db.one('SELECT split_type FROM expenses WHERE expense_id = $1', [res.body.expense.id]);
+    expect(expense.split_type).to.equal('custom');
+
+    const splits = await db.any(
+      'SELECT user_id, amount_owed FROM expense_splits WHERE expense_id = $1',
+      [res.body.expense.id]
+    );
+    const owed = Object.fromEntries(splits.map((s) => [s.user_id, s.amount_owed]));
+    expect(owed).to.deep.equal({
+      [payer.user_id]: '10.00',
+      [friend1.user_id]: '30.00',
+      [friend2.user_id]: '10.00',
+    });
+  });
+
+  it('does not add the payer to a custom split they left out', async () => {
+    const res = await chai.request(makeApp(payer.user_id))
+      .post('/api/expenses')
+      .send(validBody({
+        amount: '20.00',
+        splitType: 'custom',
+        shares: [{ userId: friend1.user_id, amount: '20.00' }],
+      }));
+
+    expect(res).to.have.status(201);
+    const splits = await db.any('SELECT user_id FROM expense_splits WHERE expense_id = $1', [res.body.expense.id]);
+    expect(splits.map((s) => s.user_id)).to.deep.equal([friend1.user_id]);
+  });
+
+  it('rejects a custom split that does not add up to the total with 400 and saves nothing', async () => {
+    const res = await chai.request(makeApp(payer.user_id))
+      .post('/api/expenses')
+      .send(validBody({
+        amount: '50.00',
+        splitType: 'custom',
+        shares: [
+          { userId: friend1.user_id, amount: '30.00' },
+          { userId: friend2.user_id, amount: '10.00' },
+        ],
+      }));
+
+    expect(res).to.have.status(400);
+    expect(res.body.error).to.equal('the amounts must add up to the total');
+    expect(await countExpenses()).to.equal(0);
+  });
+
+  it('rejects bad custom input with 400 (amounts, shares, outsiders, split type)', async () => {
+    const bad = [
+      { splitType: 'percentage' },
+      { splitType: 'custom', shares: [] },
+      { splitType: 'custom', shares: 'nope' },
+      { splitType: 'custom', shares: [{ userId: 'x', amount: '31.51' }] },
+      { splitType: 'custom', shares: [{ userId: friend1.user_id, amount: 'abc' }] },
+      { splitType: 'custom', shares: [{ userId: friend1.user_id, amount: '-31.51' }] },
+      { splitType: 'custom', shares: [{ userId: outsider.user_id, amount: '31.51' }] },
+    ];
+    for (const override of bad) {
+      const res = await chai.request(makeApp(payer.user_id)).post('/api/expenses').send(validBody(override));
+      expect(res, JSON.stringify(override)).to.have.status(400);
+    }
+    expect(await countExpenses()).to.equal(0);
+  });
+
   it('rejects a logged-out visitor with 401', async () => {
     const res = await chai.request(makeApp(null)).post('/api/expenses').send(validBody());
 

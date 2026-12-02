@@ -86,12 +86,31 @@
 
                 <fieldset class="mb-3">
                     <legend class="form-label fs-6">
-                        Split equally between
+                        How should it be split?
                     </legend>
+                    <div class="btn-group mb-3" role="group" aria-label="Split type">
+                        <input type="radio" class="btn-check" name="split-type" id="split-equal" value="equal" checked>
+                        <label class="btn btn-outline-dark btn-sm" for="split-equal">Equally</label>
+
+                        <input type="radio" class="btn-check" name="split-type" id="split-custom" value="custom">
+                        <label class="btn btn-outline-dark btn-sm" for="split-custom">Custom amounts</label>
+                    </div>
+
                     <div id="participants" class="d-flex flex-column gap-1"></div>
-                    <p class="form-text mb-0">
+
+                    <p id="equal-help" class="form-text mb-0">
                         You paid, so you're always part of the split.
                     </p>
+
+                    <div id="custom-tools" class="d-flex flex-wrap align-items-center gap-2 mt-2" hidden>
+                        <span id="remaining" class="form-text m-0" aria-live="polite"></span>
+                        <button type="button" id="split-rest-btn" class="btn btn-outline-secondary btn-sm">
+                            Split the rest evenly
+                        </button>
+                        <p class="form-text w-100 mb-0">
+                            Type what each person owes. Leave a box blank and click "Split the rest evenly" to divide whatever is left among those people.
+                        </p>
+                    </div>
                 </fieldset>
 
                 <button type="submit" id="submit-btn" class="btn btn-dark">
