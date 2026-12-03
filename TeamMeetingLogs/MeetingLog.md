@@ -30,3 +30,8 @@
 - Started hosting it on Render, will have it fully working by the Tuesday after break
 - Each member agreed that they would make sure their pages are finished and properly integerated by the next scrum meeting
 ### 12-2 Meeting: Scrum Meeting
+- Put together the final presentation and report
+- Each member was in charge of a slide and a section of the report
+- Decided to submit presentation that night or before lab
+- Decided Dylan would do video demo, and to submit report on Friday
+- Each member was in charge of presenting a slide and the part they worked on for the live demo
