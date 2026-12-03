@@ -27,15 +27,16 @@ calendar, so the money and the plans behind it stay together.
 
 | Layer | Tools |
 |---|---|
-| Frontend | HTML5, Bootstrap 5.3 (CDN), vanilla JavaScript (`fetch`) |
+| Frontend | HTML5, Bootstrap 5.3 (CDN), JavaScript (`fetch`) |
 | Server | Node.js (LTS) with Express 4 |
 | Authentication | `express-session` (server-side sessions), `bcryptjs` (password hashing) |
 | Database | PostgreSQL 14, accessed with `pg-promise` |
 | Third-party service | Google Calendar API (optional, mirrors circle events) |
 | Containers | Docker and Docker Compose |
-| Testing | Mocha, Chai, Chai HTTP, Supertest |
+| Testing | Mocha, Chai, Chai HTTP |
 | Deployment | Render |
-| Project management | GitHub Projects board, GitHub pull requests |
+| Project management/methodology | GitHub Projects board, GitHub pull requests, Agile/Scrum |
+| IDE | Visual Studio Code |
 
 
 ## Prerequisites
