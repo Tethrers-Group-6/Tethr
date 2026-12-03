@@ -132,19 +132,10 @@ Tethr/
 │   ├── Team6_Tethr_Project_Proposal.pdf
 │   └── uat-plan.md
 ├── ProjectSourceCode/
-│   ├── .env.test.example
-│   ├── .gitignore
-│   ├── docker-compose.test.yaml
-│   ├── docker-compose.yaml
-│   ├── index.js
-│   ├── package-lock.json
-│   ├── package.json
 │   ├── src/
-│   │   ├── computeSplits.js
 │   │   ├── init_data/
 │   │   │   ├── create.sql
 │   │   │   └── insert.sql
-│   │   ├── parseAmount.js
 │   │   ├── resources/
 │   │   │   ├── css/
 │   │   │   │   ├── events.css
@@ -176,10 +167,6 @@ Tethr/
 │   │   ├── services/
 │   │   │   ├── calendarStore.js
 │   │   │   └── gcal.js
-│   │   ├── validateEvent.js
-│   │   ├── validateInviteCode.js
-│   │   ├── validateProfileUpdate.js
-│   │   ├── validateRegistration.js
 │   │   ├── views/
 │   │   │   ├── balances.html
 │   │   │   ├── circle.html
@@ -190,6 +177,7 @@ Tethr/
 │   │   │   ├── login.html
 │   │   │   ├── profile.html
 │   │   │   └── register.html
+│   │   ├── computeSplits.js
 │   │   ├── parseAmount.js
 │   │   ├── summarizeBalances.js
 │   │   ├── validateEvent.js
@@ -197,29 +185,36 @@ Tethr/
 │   │   ├── validatePayment.js
 │   │   ├── validateProfileUpdate.js
 │   │   └── validateRegistration.js
-│   └── test/
-│       ├── README.md
-│       ├── balances.spec.js
-│       ├── balancesLogic.spec.js
-│       ├── calendar.api.spec.js
-│       ├── calendar.app.spec.js
-│       ├── calendar.core.spec.js
-│       ├── calendar.gcal.spec.js
-│       ├── calendar.validation.spec.js
-│       ├── circleDetail.spec.js
-│       ├── circles.spec.js
-│       ├── computeSplits.spec.js
-│       ├── events.spec.js
-│       ├── expenses.spec.js
-│       ├── login.spec.js
-│       ├── parseAmount.spec.js
-│       ├── profile.spec.js
-│       ├── profileValidation.spec.js
-│       ├── server.spec.js
-│       ├── validateRegistration.spec.js
-│       ├── validation.spec.js
+│   ├── test/
+│   │   ├── README.md
+│   │   ├── balances.spec.js
+│   │   ├── balancesLogic.spec.js
+│   │   ├── calendar.api.spec.js
+│   │   ├── calendar.app.spec.js
+│   │   ├── calendar.core.spec.js
+│   │   ├── calendar.gcal.spec.js
+│   │   ├── calendar.login.spec.js
+│   │   ├── calendar.validation.spec.js
+│   │   ├── circleDetail.spec.js
+│   │   ├── circles.spec.js
+│   │   ├── computeSplits.spec.js
+│   │   ├── events.spec.js
+│   │   ├── expenses.spec.js
+│   │   ├── login.spec.js
+│   │   ├── parseAmount.spec.js
+│   │   ├── profile.spec.js
+│   │   ├── profileValidation.spec.js
+│   │   ├── server.spec.js
+│   │   ├── validateRegistration.spec.js
+│   │   └── validation.spec.js
+│   ├── .env.test.example
+│   ├── .gitignore
+│   ├── docker-compose.test.yaml
+│   ├── docker-compose.yaml
+│   ├── index.js
+│   ├── package-lock.json
+│   └── package.json
 ├── TeamMeetingLogs/
 │   └── MeetingLog.md
 └── README.md
 ```
-
