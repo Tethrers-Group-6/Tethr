@@ -64,3 +64,87 @@ describe('gcal service', () => {
     expect(fromEnv({ GOOGLE_CLIENT_ID: 'a', GOOGLE_CLIENT_SECRET: 'b', GOOGLE_CALENDAR_ID: 'c' })).to.equal(null);
   });
 });
+describe('gcal service: environment and errors', () => {
+  const { describeGoogleError, SCOPE } = require('../src/services/gcal');
+  const env = {
+    GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret',
+    GOOGLE_REFRESH_TOKEN: 'refresh', GOOGLE_CALENDAR_ID: 'cal@group.calendar.google.com',
+  };
+
+  // A stand-in for require('googleapis') that records what the app set up
+  function fakeGoogle(seen) {
+    return {
+      google: {
+        auth: {
+          OAuth2: class {
+            constructor(...args) { seen.client = args; }
+            setCredentials(c) { seen.credentials = c; }
+          },
+        },
+        calendar: (opts) => {
+          seen.calendar = opts;
+          return { events: { insert: async (a) => { seen.insert = a; return { data: { id: 'g1' } }; } } };
+        },
+      },
+    };
+  }
+
+  it('builds a working client from the four GOOGLE_* settings', async () => {
+    const seen = {};
+    const gcal = fromEnv({ ...env, CALENDAR_TIMEZONE: 'America/New_York' }, () => fakeGoogle(seen));
+    expect(seen.client).to.deep.equal(['id', 'secret']);
+    expect(seen.credentials).to.deep.equal({ refresh_token: 'refresh' });
+    expect(seen.calendar.version).to.equal('v3');
+    const id = await gcal.createEvent({ id: 1, circleId: 1, circle: 'G', title: 'T', date: '2026-11-30', startTime: '10:00', endTime: '11:00' });
+    expect(id).to.equal('g1');
+    expect(seen.insert.calendarId).to.equal('cal@group.calendar.google.com');
+    expect(seen.insert.requestBody.start.timeZone).to.equal('America/New_York');
+  });
+
+  it('turns sync off, with a clear message, when the googleapis package is missing', () => {
+    const logged = [];
+    const original = console.error;
+    console.error = (m) => logged.push(m);
+    try {
+      expect(fromEnv(env, () => { throw new Error('Cannot find module \'googleapis\''); })).to.equal(null);
+    } finally {
+      console.error = original;
+    }
+    expect(logged[0]).to.include('npm install googleapis');
+  });
+
+  it('asks only for permission to work with events', () => {
+    expect(SCOPE).to.equal('https://www.googleapis.com/auth/calendar.events');
+  });
+
+  describe('describeGoogleError', () => {
+    it('explains an expired or revoked refresh token', () => {
+      const msg = describeGoogleError({ message: 'invalid_grant', response: { data: { error: 'invalid_grant' } } });
+      expect(msg).to.include('7 days').and.to.include('google-refresh-token');
+    });
+
+    it('explains a network problem', () => {
+      const msg = describeGoogleError({ message: 'request to https://oauth2.googleapis.com/token failed, reason: getaddrinfo ENOTFOUND oauth2.googleapis.com' });
+      expect(msg).to.include('Could not reach Google');
+    });
+
+    it('explains wrong client credentials', () => {
+      expect(describeGoogleError({ message: 'invalid_client' })).to.include('GOOGLE_CLIENT_SECRET');
+    });
+
+    it('explains a wrong calendar id (404)', () => {
+      expect(describeGoogleError({ code: 404, message: 'Not Found' })).to.include('GOOGLE_CALENDAR_ID');
+    });
+
+    it('explains a disabled Calendar API', () => {
+      const err = { code: 403, message: 'Google Calendar API has not been used in project 123 before or it is disabled.' };
+      expect(describeGoogleError(err)).to.include('not enabled');
+    });
+
+    it('explains missing permission, and passes other errors through', () => {
+      expect(describeGoogleError({ code: 403, message: 'Insufficient Permission' })).to.include('refresh token');
+      expect(describeGoogleError({ code: 500, message: 'Backend Error' })).to.equal('Backend Error');
+      expect(describeGoogleError('plain text')).to.equal('plain text');
+    });
+  });
+});
