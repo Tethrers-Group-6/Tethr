@@ -4,7 +4,7 @@
 const express = require('express');
 const path = require('path');
 const {createStore} = require('../services/calendarStore');
-const {fromEnv} = require('../services/gcal');
+const {fromEnv, describeGoogleError} = require('../services/gcal');
 const {validateEvent, validateRange, validateRsvp} = require('../validateEvent');
 
 // ---- middleware: validate, then hand clean input to the handler ----
@@ -79,7 +79,7 @@ function createEventsRouter({db, gcal = null, getUserId, viewsDir} = {}) {
         await data.setGoogleId(id, googleId);
         event = {...event, synced: true};
       } catch (err) {
-        console.error('Google Calendar sync failed:', err.message);
+        console.error('Google Calendar sync failed: ' + describeGoogleError(err));
       }
     }
     res.status(201).json(event);
@@ -107,11 +107,20 @@ function createEventsRouter({db, gcal = null, getUserId, viewsDir} = {}) {
   return router;
 }
 
+// Google sync from the .env settings. Says on startup whether it is on, so a missing setting is easy to spot.
+function defaultGcal() {
+  const gcal = fromEnv();
+  if (process.env.NODE_ENV !== 'test') {
+    console.log(gcal ? 'Google Calendar sync: on' : 'Google Calendar sync: off (set the GOOGLE_* variables in .env to turn it on)');
+  }
+  return gcal;
+}
+
 // What index.js calls: (db). Defaults: Google sync from the environment (off when not configured),
 // the logged-in user from the session, and the views folder next to this one.
 module.exports = (db, options = {}) => createEventsRouter({
   db,
-  gcal: 'gcal' in options ? options.gcal : fromEnv(),
+  gcal: 'gcal' in options ? options.gcal : defaultGcal(),
   getUserId: options.getUserId || sessionUserId,
   viewsDir: options.viewsDir || path.join(__dirname, '../views'),
 });
