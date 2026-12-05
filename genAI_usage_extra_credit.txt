@@ -1,0 +1,22 @@
+Model: Sonnet 5.5 
+Prompt: While using a google gemini key, maintaining a similar HTML struct and overall page look, add a button with "fill AI", with similar structure as this 
+            <!-- Header -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h1 class="h3 mb-0">
+                    Add an Expense
+                </h1>
+
+                <a href="/circles" class="btn btn-outline-secondary btn-sm">
+                    Back to Circles
+                </a>
+            </div>
+
+            <form id="expense-form" class="border rounded bg-white p-3" novalidate>
+                <div class="mb-3">
+                    <label for="circle" class="form-label">
+                        Circle
+                    </label>
+                    <select id="circle" class="form-select" required></select>
+                </div>
+
+                
