@@ -54,6 +54,9 @@ app.use(require('./src/routes/login')(db));
 // Expenses: serves POST /api/expenses
 app.use(require('./src/routes/expenses')(db));
 
+// AI expense parser: serves POST /api/expenses/parse
+app.use(require('./src/routes/AiExpense')(db));
+
 // Circle detail: serves GET /api/circles/:id
 app.use(require('./src/routes/circleDetail')(db));
 

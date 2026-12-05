@@ -169,6 +169,13 @@ async function loadMembers(circleId) {
     }
 }
 
+    document.getElementById('ai-btn').addEventListener('click', handleAIFill);
+    document.getElementById('ai-text').addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault(); 
+            handleAIFill();
+        }
+    });
 
 async function loadCircles() {
     try {
@@ -279,7 +286,71 @@ async function handleSubmit(event) {
         button.disabled = false;
     }
 }
+// AI fill: turn a sentence ("pizza $40 with Pearl and Isha") into form values.
+function applyParsed(parsed) {
+    document.getElementById('name').value = parsed.name || '';
+    document.getElementById('amount').value = parsed.amount || '';
+    document.getElementById('note').value = parsed.note || '';
+    if (parsed.date) {
+        document.getElementById('expense-date').value = parsed.date;
+    }
 
+    // Tick only the people the AI picked; your own box is disabled and always stays ticked
+    const ids = new Set((parsed.participant_ids || []).map(Number));
+    document.querySelectorAll('#participants input').forEach(box => {
+        box.checked = box.disabled || ids.has(Number(box.value));
+    });
+}
+
+
+async function handleAIFill() {
+    clearMessages();
+
+    const text = document.getElementById('ai-text').value.trim();
+    if (!text) {
+        showError('Describe the expense first, for example: pizza $40 with Pearl and Isha');
+        return;
+    }
+
+    const button = document.getElementById('ai-btn');
+    button.disabled = true;
+    button.textContent = 'Filling...';
+
+    try {
+        const res = await fetch('/api/expenses/parse', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({ circle_id: Number(document.getElementById('circle').value), text })
+        });
+
+        if (res.status === 401) {
+            window.location.href = '/login';
+            return;
+        }
+
+        let data = {};
+        try {
+            data = await res.json();
+        } catch (e) {
+            // response had no JSON body
+        }
+
+        if (!res.ok) {
+            showError(data.error || 'Something went wrong. Please try again.');
+            return;
+        }
+
+        applyParsed(data);
+        showNotice('Filled in by AI. Check everything, then press Add Expense.');
+
+    } catch (err) {
+        showError('Could not reach the server. Please try again.');
+
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Fill with AI';
+    }
+}
 
 function init() {
     document.getElementById('expense-date').value = todayLocalISO();
