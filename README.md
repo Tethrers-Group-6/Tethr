@@ -145,6 +145,11 @@ Tethr/
 │   ├── Team6_Tethr_Project_Proposal.pdf
 │   └── uat-plan.md
 ├── ProjectSourceCode/
+│   ├── scripts/
+│   │   ├── README.md
+│   │   ├── google-refresh-token.js
+│   │   ├── google-sync-check.js
+│   │   └── loadEnv.js
 │   ├── src/
 │   │   ├── init_data/
 │   │   │   ├── create.sql
@@ -176,6 +181,7 @@ Tethr/
 │   │   │   ├── events.js
 │   │   │   ├── expenses.js
 │   │   │   ├── login.js
+│   │   │   ├── password.js
 │   │   │   ├── profile.js
 │   │   │   └── register.js
 │   │   ├── services/
@@ -192,6 +198,7 @@ Tethr/
 │   │   │   ├── profile.html
 │   │   │   └── register.html
 │   │   ├── computeSplits.js
+│   │   ├── emailDomain.js
 │   │   ├── parseAmount.js
 │   │   ├── summarizeBalances.js
 │   │   ├── validateEvent.js
@@ -208,6 +215,7 @@ Tethr/
 │   │   ├── calendar.core.spec.js
 │   │   ├── calendar.gcal.spec.js
 │   │   ├── calendar.login.spec.js
+│   │   ├── calendar.scripts.spec.js
 │   │   ├── calendar.validation.spec.js
 │   │   ├── circleDetail.spec.js
 │   │   ├── circles.spec.js
