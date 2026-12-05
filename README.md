@@ -95,6 +95,19 @@ GOOGLE_CALENDAR_ID=...
 ```
 
 
+**Optional: AI-assisted expense entry.** The Add Expense page has a "Fill with AI" box that uses Google Gemini to turn a sentence like "pizza $40 with Pearl and Isha yesterday" into the expense form fields. Nothing is saved until you review the form and press Add Expense. To turn it on:
+
+1. Create a free API key at [Google AI Studio](https://aistudio.google.com) ("Get API key").
+2. Add it to `.env` (never commit this file):
+
+```
+GEMINI_API_KEY=your-key
+```
+
+3. Restart with `docker compose down` then `docker compose up`.
+
+Optional: set `GEMINI_MODEL` in `.env` to use a different Gemini model. Without a key the rest of the app works normally and the button shows "AI fill is not set up on this server". Tools, prompts and responses used to build this feature are in `genAI_usage_extra_credit.txt`.
+
 ## Running the Tests
 Tests are run against a disposable database, so they never touch the actual data. From `ProjectSourceCode/`:
 
@@ -155,6 +168,7 @@ Tethr/
 │   │   │       ├── profile.js
 │   │   │       └── register.js
 │   │   ├── routes/
+│   │   │   ├── AiExpense.js
 │   │   │   ├── balances.js
 │   │   │   ├── circleDetail.js
 │   │   │   ├── circles.js
@@ -216,5 +230,6 @@ Tethr/
 │   └── package.json
 ├── TeamMeetingLogs/
 │   └── MeetingLog.md
+├── genAI_usage_extra_credit.txt
 └── README.md
 ```
